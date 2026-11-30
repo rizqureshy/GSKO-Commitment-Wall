@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Review · Global Field Kick Off</title>
+<link rel="stylesheet" href="assets/fonts/outfit.css">
+<style>
+/* The review page: a working list for the organiser. Dense, plain, the same palette as the wall. */
+:root{
+  --bg:#0A0A0B; --graphite:#161618; --raised:#1D1D20; --line:rgba(236,230,218,.14); --ivory:#ECE6DA; --silver:#B8B2A8;
+  --quiet:rgba(236,230,218,.55); --crimson:#C8102E; --warn:#E8A08C; --good:#A9C7A2;
+  --sans:"Outfit","Helvetica Neue",Helvetica,Arial,sans-serif; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ivory);font-family:var(--sans);font-weight:300;font-size:16px;line-height:1.45}
+[hidden]{display:none!important}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 80px}
+.brand{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--silver)}
+.brand i{width:18px;height:1px;background:var(--crimson)}
+h1{margin:22px 0 4px;font-weight:200;font-size:clamp(30px,5vw,44px);line-height:1.05;letter-spacing:-.015em}
+h2{margin:0 0 6px;font-weight:400;font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--silver)}
+p{margin:0}
+.lede{color:var(--silver);max-width:60ch}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:1px solid var(--line);border-radius:2px;padding:9px 14px;cursor:pointer;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--silver);min-height:40px}
+button:hover{color:var(--ivory);border-color:var(--silver)}
+button.primary{background:var(--ivory);color:#0A0A0B;border-color:var(--ivory);font-weight:400}
+button.danger:hover{color:var(--warn);border-color:var(--warn)}
+button[disabled]{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:1px solid var(--ivory);outline-offset:3px}
+input[type=text],input[type=password],input[type=search],input[type=number],select,textarea{background:var(--graphite);border:1px solid var(--line);border-radius:2px;padding:9px 12px;min-height:40px;color:var(--ivory);width:100%}
+textarea{resize:vertical;min-height:4.4em}
+a{color:var(--ivory);text-underline-offset:4px}
+
+#gate{max-width:420px;margin-top:40px;display:flex;flex-direction:column;gap:14px}
+#gate .row{display:flex;gap:10px}
+.msg{color:var(--warn);font-size:14px;min-height:1.4em}
+
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:24px 0 18px}
+.summary div{background:var(--bg);padding:14px 16px}
+.summary b{display:block;font-weight:200;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.summary span{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--quiet)}
+.summary .state b{font-size:22px;line-height:34px}
+.summary .state.closed b{color:var(--warn)}
+
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:26px}
+.step{border:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px;background:var(--graphite)}
+.step p{font-size:14px;color:var(--silver);flex:1}
+.step .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.step input[type=number]{width:90px}
+#progress{font-size:13px;color:var(--good);min-height:1.4em}
+
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;background:var(--bg);padding:12px 0;z-index:2;border-bottom:1px solid var(--line)}
+.bar input{flex:1;min-width:200px}
+.tabs{display:flex}
+.tabs button{border-radius:0;margin-left:-1px}
+.tabs button[aria-pressed=true]{color:var(--ivory);border-color:var(--silver);background:var(--raised);position:relative}
+
+#rows{list-style:none;margin:0;padding:0}
+#rows li{display:grid;grid-template-columns:64px minmax(140px,200px) 1fr auto;gap:16px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+#rows li.hidden .pic,#rows li.hidden .who,#rows li.hidden .text{opacity:.4}
+.pic{width:64px;aspect-ratio:4/5;background:var(--graphite);border:1px solid var(--line);object-fit:cover;display:grid;place-items:center;font-weight:200;font-size:20px;color:var(--silver);filter:grayscale(1)}
+.who b{display:block;font-weight:500;font-size:15px;overflow-wrap:anywhere}
+.who em{display:block;font-size:13px;color:var(--silver)}
+.who small{display:block;font-size:12px;color:var(--quiet);font-variant-numeric:tabular-nums;margin-top:2px}
+.who .flag{display:inline-block;margin-top:6px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--warn);border:1px solid var(--warn);padding:2px 6px;border-radius:2px}
+.text{font-size:16px;overflow-wrap:anywhere;text-wrap:pretty}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.acts button{padding:6px 10px;min-height:34px;font-size:11px}
+.edit{grid-column:2 / -1;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.edit textarea,.edit .acts{grid-column:1 / -1}
+.empty{padding:40px 0;color:var(--quiet)}
+@media (max-width:720px){
+  #rows li{grid-template-columns:56px 1fr;gap:10px 12px}
+  .pic{width:56px}
+  .text,.acts{grid-column:1 / -1}
+  .acts{justify-content:flex-start}
+  .edit{grid-column:1 / -1;grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span>Global Field Kick Off</span><i></i></div>
+  <h1>Review</h1>
+
+  <form id="gate" hidden>
+    <p class="lede">Enter the review passcode to see and manage entries.</p>
+    <div class="row"><input id="pass" type="password" autocomplete="current-password" aria-label="Review passcode" placeholder="Passcode"><button class="primary" type="submit">Open</button></div>
+    <p class="msg" id="gate-msg" role="alert"></p>
+  </form>
+
+  <div id="app" hidden>
+    <p class="lede">Hide anything that should not reach the big screen. When you are happy, close entries and bake the wall.</p>
+
+    <div class="summary" aria-live="polite">
+      <div><b id="n-visible">0</b><span>On the wall</span></div>
+      <div><b id="n-hidden">0</b><span>Hidden</span></div>
+      <div><b id="n-photo">0</b><span>With a photo</span></div>
+      <div class="state" id="state"><b id="n-open">Open</b><span>Entries</span></div>
+    </div>
+
+    <div class="steps">
+      <section class="step">
+        <h2>1 · Collect</h2>
+        <p>Share the entry page. Watch the wall fill on your own private link.</p>
+        <div class="acts"><a id="a-join" href="join.html" target="_blank" rel="noopener">Entry page</a><a id="a-wall" href="./" target="_blank" rel="noopener">Private wall</a></div>
+        <div class="acts"><button type="button" id="b-open">Close entries</button></div>
+      </section>
+      <section class="step">
+        <h2>2 · Bake</h2>
+        <p>Downloads <b>wall-data.zip</b>: every entry on the wall with its photos, nothing hidden, no tokens. Unzip it into the <b>annual-connect</b> folder of the Equinix copy of the repository.</p>
+        <div class="acts"><button type="button" class="primary" id="b-bake">Bake the wall</button></div>
+        <p id="progress" role="status"></p>
+      </section>
+      <section class="step">
+        <h2>3 · Clean up</h2>
+        <p>After the internal wall is confirmed, delete everything stored here. This cannot be undone.</p>
+        <div class="acts"><button type="button" class="danger" id="b-wipe">Delete everything</button></div>
+      </section>
+      <section class="step">
+        <h2>Testing</h2>
+        <p>Adds fictional people with sample portraits, to see a full wall before real entries arrive. Delete everything afterwards.</p>
+        <div class="acts"><input id="seed-n" type="number" min="1" max="1500" value="300" aria-label="How many sample people"><button type="button" id="b-seed">Add sample people</button></div>
+      </section>
+    </div>
+
+    <div class="bar">
+      <input id="q" type="search" placeholder="Filter by name, vertical or words" aria-label="Filter entries">
+      <div class="tabs" role="group" aria-label="Show">
+        <button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="visible" aria-pressed="false">On the wall</button><button type="button" data-f="hidden" aria-pressed="false">Hidden</button>
+      </div>
+      <button type="button" id="b-refresh">Refresh</button>
+    </div>
+    <ul id="rows"></ul>
+    <p class="empty" id="empty" hidden>Nothing here yet.</p>
+  </div>
+</main>
+<script src="src/config.js"></script>
+<script src="src/data.js"></script>
+<script src="src/review.js"></script>
+</body>
+</html>

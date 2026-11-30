@@ -16,12 +16,20 @@ window.AC = window.AC || {};
   const stage = $('#stage');
   if (!window.THREE){ stage.classList.add('nogl'); return; }
 
-  const adapter = AC.data.createLocalAdapter({ count: COUNT });
+  /* The people come from the baked folder, the collecting site, or the sample set: see source.js. */
+  AC.source.open(params).then(boot, e => { console.error(e); const a = AC.data.createLocalAdapter({ count: COUNT }); a.real = false; boot(a); });
+  function boot(adapter){
+  const REAL = !!adapter.real;
+  if (REAL){ const counts = {}; adapter.list().forEach(c => { counts[c.themeIds[0]] = (counts[c.themeIds[0]] || 0) + 1; }); AC.layout.setOrder(adapter.themes.map(t => t.id), counts); }
   const themeLabel = id => (adapter.themes.find(t => t.id === id) || {}).label || '';
   const poolSize = (AC.PORTRAIT_POOL && AC.PORTRAIT_POOL.size) || 12;
   let scene;
-  try { scene = AC.scene.createScene({ stage, canvas: $('#gl'), poolSize, reducedMotion: () => reduced }); } catch (e){ console.error(e); stage.classList.add('nogl'); return; }
-  scene.loadPhotos((AC.PORTRAIT_POOL && AC.PORTRAIT_POOL.atlas) || 'assets/portraits/atlas.jpg').then(ok => { if (!ok) note('Portraits could not load. Showing initials instead.'); });
+  try { scene = AC.scene.createScene({ stage, canvas: $('#gl'), poolSize, real: REAL, reducedMotion: () => reduced }); } catch (e){ console.error(e); stage.classList.add('nogl'); return; }
+  if (!REAL) scene.loadPhotos((AC.PORTRAIT_POOL && AC.PORTRAIT_POOL.atlas) || 'assets/portraits/atlas.jpg').then(ok => { if (!ok) note('Portraits could not load. Showing initials instead.'); });
+  /* Real walls: each print shows initials until its small photo has loaded. */
+  function loadThumb(rec){ return new Promise(res => { const p = rec && rec.c.portrait; if (!REAL || !p || !p.thumb) return res(); const im = new Image(); im.onload = () => { if (rec.c.portrait === p) scene.setThumb(rec, im); res(); }; im.onerror = () => res(); im.src = p.thumb; }); }
+  function loadAllThumbs(){ const recs = scene.items.slice(); let i = 0; const run = async () => { while (i < recs.length) await loadThumb(recs[i++]); }; return Promise.all(Array.from({ length: 32 }, run)); }
+  const liveCount = () => scene.items.reduce((n, r) => n + (r.c.eligible ? 1 : 0), 0);
 
   adapter.list().forEach((c, i, arr) => scene.add(c, false, arr.length));
 
@@ -42,8 +50,9 @@ window.AC = window.AC || {};
     resume: $('#b-resume'), pause: $('#b-pause'), close: $('#b-close'), explore: $('#b-explore'), find: $('#b-find'), guided: $('#b-guided'), full: $('#b-full'), list: $('#b-list'), motion: $('#b-motion'),
     search: $('#search'), sInput: $('#s-input'), sResults: $('#s-results'), listDlg: $('#listdlg'), lInput: $('#l-input'), lRows: $('#l-rows'), joined: $('#joined'), empty: $('#empty'), dev: $('#dev')
   };
-  ui.count.textContent = fmt(scene.count);
+  ui.count.textContent = fmt(liveCount());
   if (!scene.count) ui.empty.hidden = false;
+  if (REAL){ ui.lInput.placeholder = 'Filter by name, vertical or words'; }
 
   // ---- sequencer ----
   const seq = AC.sequencer.createSequencer({
@@ -75,7 +84,7 @@ window.AC = window.AC || {};
   // ---- views ----
   function setPortrait(c){
     const rec = scene.byId.get(c.id);
-    if (c.portrait && scene.photosReady){ const p = c.portrait.pool % poolSize; const src = AC.PORTRAIT_POOL && AC.PORTRAIT_POOL.focus ? AC.PORTRAIT_POOL.focus[p] : ('assets/portraits/portrait-' + String(p).padStart(2, '0') + '.jpg'); ui.fPortrait.src = src; ui.fPortrait.hidden = false; ui.fInitials.hidden = true; ui.fPortrait.style.transform = rec && rec.i % 2 ? 'scaleX(-1)' : ''; }
+    if (!REAL && c.portrait && scene.photosReady){ const p = c.portrait.pool % poolSize; const src = AC.PORTRAIT_POOL && AC.PORTRAIT_POOL.focus ? AC.PORTRAIT_POOL.focus[p] : ('assets/portraits/portrait-' + String(p).padStart(2, '0') + '.jpg'); ui.fPortrait.src = src; ui.fPortrait.hidden = false; ui.fInitials.hidden = true; ui.fPortrait.style.transform = rec && rec.i % 2 ? 'scaleX(-1)' : ''; }
     else { ui.fPortrait.hidden = true; ui.fInitials.hidden = false; const parts = c.displayName.trim().split(/\s+/); ui.fInitials.textContent = ((Array.from(parts[0])[0] || '') + (parts.length > 1 ? Array.from(parts[parts.length - 1])[0] : '')).toUpperCase(); }
     ui.fPortrait.alt = 'Portrait of ' + c.displayName;
   }
@@ -88,9 +97,13 @@ window.AC = window.AC || {};
 
   // ---- arrivals ----
   adapter.subscribe(ev => {
+    const known = scene.byId.get(ev.id || (ev.contribution && ev.contribution.id));
+    if (ev.type === 'removed'){ if (!known) return; known.c = Object.assign({}, known.c, { eligible: false }); if (scene.lifted === known){ hideFocus(); scene.release(); } ui.count.textContent = fmt(liveCount()); return; }
+    if (ev.type === 'updated' || (ev.type === 'added' && known)){ if (!known) return; known.c = ev.contribution; scene.redraw(known); loadThumb(known); ui.count.textContent = fmt(liveCount()); return; }
     if (ev.type !== 'added') return;
     const rec = scene.add(ev.contribution, true); if (!rec) return;
-    ui.count.textContent = fmt(scene.count); ui.empty.hidden = true;
+    loadThumb(rec);
+    ui.count.textContent = fmt(liveCount()); ui.empty.hidden = true;
     if (seq.state.startsWith('GUIDED') || seq.state === 'PAUSED'){ rec.pending = true; rec.alpha = 0; seq.enqueueArrival(ev.contribution.id); }
     else { introduce(rec); const j = ui.joined; j.textContent = ev.contribution.displayName + ' just joined'; j.hidden = false; clearTimeout(j._t); j._t = setTimeout(() => j.hidden = true, 5000); const rel = related(rec.c, 5).map(c => c.id); scene.pulse(rel); }
   });
@@ -141,7 +154,7 @@ window.AC = window.AC || {};
   ui.find.addEventListener('click', openSearch); $('#s-close').addEventListener('click', closeSearch);
   ui.sInput.addEventListener('input', () => renderResults(ui.sInput.value));
   function matches(q){ q = q.trim().toLowerCase(); if (!q) return []; return adapter.list().filter(c => c.eligible && (c.displayName.toLowerCase().includes(q) || c.commitment.toLowerCase().includes(q) || themeLabel(c.themeIds[0]).toLowerCase().includes(q))).slice(0, 8); }
-  function renderResults(q){ const res = matches(q); ui.sResults.innerHTML = ''; if (!q.trim()){ ui.sResults.innerHTML = '<p class="hint">Type a name, a word from a commitment, or a theme.</p>'; return; } if (!res.length){ ui.sResults.innerHTML = '<p class="hint">No one matches that yet.</p>'; return; }
+  function renderResults(q){ const res = matches(q); ui.sResults.innerHTML = ''; if (!q.trim()){ ui.sResults.innerHTML = '<p class="hint">Type a name, a word from a commitment, or a ' + (REAL ? 'vertical' : 'theme') + '.</p>'; return; } if (!res.length){ ui.sResults.innerHTML = '<p class="hint">No one matches that yet.</p>'; return; }
     res.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'res'; b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = c.displayName; b.lastChild.textContent = c.commitment; b.addEventListener('click', () => { closeSearch(); select(c); }); ui.sResults.appendChild(b); }); }
 
   // ---- accessible list ----
@@ -173,8 +186,8 @@ window.AC = window.AC || {};
   // ---- dev controls (never in audience display mode) ----
   if (DEV){ ui.dev.hidden = false; }
   if (!DISPLAY){
-    $('#d-arrive').addEventListener('click', () => adapter.simulateArrival());
-    $('#d-surge').addEventListener('click', () => { let k = 0; const go = () => { adapter.simulateArrival(); if (++k < 5) setTimeout(go, 400); }; go(); });
+    $('#d-arrive').addEventListener('click', () => { if (adapter.simulateArrival) adapter.simulateArrival(); else note('Arrivals come from the entry page on this wall.'); });
+    $('#d-surge').addEventListener('click', () => { if (!adapter.simulateArrival) return; let k = 0; const go = () => { adapter.simulateArrival(); if (++k < 5) setTimeout(go, 400); }; go(); });
     $('#d-dawn').addEventListener('click', () => runDawn(true));
     $('#d-light').addEventListener('click', () => scene.travel());
     $('#d-close').addEventListener('click', startClosing);
@@ -197,10 +210,20 @@ window.AC = window.AC || {};
     if (!replay) setTimeout(() => { if (MODE === 'guided') seq.start(); else seq.manual(); }, ms ? ms*0.92 : 0);
   }
   renderStatus({ state: seq.state, queued: 0 });
-  seq.start();
-  if (DAWN && scene.count) runDawn(false); else if (MODE !== 'guided') seq.manual();
-  setTimeout(() => { if (armed && !sound.on && !DISPLAY) note('Click anywhere, or press M, for music.'); }, (DAWN && !reduced ? (MODE === 'guided' ? 7000 : 4000) : 0) + 1200);
-  // hide the opening veil once the first frames are in
-  setTimeout(() => $('#veil').classList.add('off'), 600);
+  seq.pause();
+  /* A real wall waits, behind the veil, until its photos are in (or fifteen seconds have passed). */
+  if (REAL) scene.holdPhotos(true);
+  const photosIn = REAL ? Promise.race([loadAllThumbs(), new Promise(res => setTimeout(res, 15000))]) : Promise.resolve();
+  photosIn.then(() => {
+    scene.holdPhotos(false);
+    seq.start();
+    if (DAWN && scene.count) runDawn(false); else if (MODE !== 'guided') seq.manual();
+    setTimeout(() => { if (armed && !sound.on && !DISPLAY) note('Click anywhere, or press M, for music.'); }, (DAWN && !reduced ? (MODE === 'guided' ? 7000 : 4000) : 0) + 1200);
+    // hide the opening veil once the first frames are in
+    setTimeout(() => $('#veil').classList.add('off'), 600);
+    if (adapter.note) setTimeout(() => note(adapter.note), 2500);
+    stage.dataset.source = adapter.kind; stage.dataset.ready = '1';
+  });
   AC.app = { adapter, scene, seq, select, sound };
+  }
 })(window.AC);

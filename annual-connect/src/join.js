@@ -1,0 +1,127 @@
+/* Global Field Kick Off — the entry page.
+   Name, vertical, commitment and a photo. The photo is cropped and shrunk here, in the browser, before anything is
+   sent: one portrait for the stage and one small print for the stream. Re-encoding it also drops the camera's
+   hidden details (location, device). What is sent is what is stored; nothing needs cleaning up afterwards. */
+(function () {
+  'use strict';
+  const CFG = (window.AC && AC.CONFIG) || {};
+  const $ = s => document.querySelector(s);
+  const API = 'api/';
+  const PHOTO = { w: 560, h: 700, q: 0.82 }, THUMB = { w: 128, h: 160, q: 0.8 }, ASPECT = 0.8;
+  const KEY = 'gfko-entry';
+  const store = {
+    get(){ try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e){ return null; } },
+    set(v){ try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e){} },
+    clear(){ try { localStorage.removeItem(KEY); } catch (e){} }
+  };
+  const sections = ['#s-form', '#s-done', '#s-closed', '#s-offline'];
+  const show = id => sections.forEach(s => { $(s).hidden = s !== id; });
+  const el = { form: $('#form'), name: $('#name'), vertical: $('#vertical'), text: $('#commitment'), count: $('#count'), error: $('#error'), go: $('#go'),
+    frame: $('#frame'), preview: $('#preview'), zoom: $('#zoom'), adjust: $('#adjust'), remove: $('#b-remove'), camera: $('#f-camera'), library: $('#f-library') };
+
+  /* ---------- the form ---------- */
+  const NAME_MAX = CFG.nameMax || 40, TEXT_MAX = CFG.commitmentMax || 180;
+  el.name.maxLength = NAME_MAX; el.text.maxLength = TEXT_MAX;
+  (CFG.verticals || []).forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v; el.vertical.appendChild(o); });
+  $('#consent').textContent = CFG.consent || '';
+  const counter = () => { const left = TEXT_MAX - el.text.value.length; el.count.textContent = left; el.count.classList.toggle('over', left < 0); };
+  el.text.addEventListener('input', counter); counter();
+  const problem = (msg, field) => { el.error.textContent = msg; el.error.hidden = !msg; if (field) field.focus(); };
+  el.form.addEventListener('input', () => { if (!el.error.hidden) problem(''); });
+
+  /* ---------- the photo ---------- */
+  let shot = null;          // { img, iw, ih, cx, cy, z } a new photo being framed
+  let kept = null;          // data URL of the photo already on the wall, when changing an entry
+  const pctx = el.preview.getContext('2d');
+  function sourceRect(){ const sw = Math.min(shot.iw, shot.ih*ASPECT)/shot.z, sh = sw/ASPECT;
+    shot.cx = Math.max(sw/2, Math.min(shot.iw - sw/2, shot.cx)); shot.cy = Math.max(sh/2, Math.min(shot.ih - sh/2, shot.cy));
+    return { x: shot.cx - sw/2, y: shot.cy - sh/2, w: sw, h: sh }; }
+  function paint(){
+    pctx.clearRect(0, 0, el.preview.width, el.preview.height);
+    el.frame.classList.toggle('has', !!(shot || kept)); el.adjust.hidden = !shot; el.remove.hidden = !(shot || kept);
+    pctx.filter = 'grayscale(1) contrast(1.05)';
+    if (shot){ const r = sourceRect(); pctx.imageSmoothingQuality = 'high'; pctx.drawImage(shot.img, r.x, r.y, r.w, r.h, 0, 0, el.preview.width, el.preview.height); }
+    else if (kept){ const im = new Image(); im.onload = () => { if (!shot && kept) pctx.drawImage(im, 0, 0, el.preview.width, el.preview.height); }; im.src = kept; }
+  }
+  /* Draw part of an image at an exact size, stepping down by halves so a large camera photo stays clean. */
+  function scaled(src, sx, sy, sw, sh, w, h){
+    const mk = (cw, ch) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; return [c, g]; };
+    while (sw > w*2){ const nw = Math.max(w, Math.round(sw/2)), nh = Math.max(h, Math.round(sh/2)); const [c, g] = mk(nw, nh); g.drawImage(src, sx, sy, sw, sh, 0, 0, nw, nh); src = c; sx = 0; sy = 0; sw = nw; sh = nh; }
+    const [out, g] = mk(w, h); g.drawImage(src, sx, sy, sw, sh, 0, 0, w, h); return out;
+  }
+  const b64 = (canvas, q) => canvas.toDataURL('image/jpeg', q).replace(/^data:image\/jpeg;base64,/, '');
+
+  async function take(file){
+    if (!file) return;
+    problem('');
+    let img = null;
+    try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e){ img = null; }
+    if (!img){ img = await new Promise(res => { const im = new Image(); const url = URL.createObjectURL(file); im.onload = () => { URL.revokeObjectURL(url); res(im); }; im.onerror = () => { URL.revokeObjectURL(url); res(null); }; im.src = url; }); }
+    const iw = img && (img.width || img.naturalWidth), ih = img && (img.height || img.naturalHeight);
+    if (!img || !iw || !ih) return problem('That photo could not be opened. Please try another.');
+    shot = { img, iw, ih, cx: iw/2, cy: ih*0.46, z: 1 }; kept = null; el.zoom.value = 1; paint();
+  }
+  el.camera.addEventListener('change', () => { take(el.camera.files[0]); el.camera.value = ''; });
+  el.library.addEventListener('change', () => { take(el.library.files[0]); el.library.value = ''; });
+  $('#b-choose').addEventListener('click', () => el.library.click());
+  el.remove.addEventListener('click', () => { shot = null; kept = null; paint(); });
+  el.zoom.addEventListener('input', () => { if (shot){ shot.z = Number(el.zoom.value) || 1; paint(); } });
+  el.frame.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); el.camera.click(); } });
+  /* A tap opens the camera; a drag moves the photo inside the frame. */
+  let drag = null;
+  el.frame.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: false }; if (shot) el.frame.setPointerCapture(e.pointerId); });
+  el.frame.addEventListener('pointermove', e => { if (!drag || !shot) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return; drag.moved = true; const r = sourceRect(), k = r.w/el.frame.clientWidth; shot.cx -= dx*k; shot.cy -= dy*k; drag.x = e.clientX; drag.y = e.clientY; paint(); });
+  el.frame.addEventListener('pointerup', () => { const d = drag; drag = null; if (d && !d.moved) el.camera.click(); });
+  el.frame.addEventListener('pointercancel', () => { drag = null; });
+
+  /* ---------- sending ---------- */
+  let mine = store.get();
+  el.form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = el.name.value.replace(/\s+/g, ' ').trim(), vertical = el.vertical.value, commitment = el.text.value.replace(/\s+/g, ' ').trim();
+    if (!name) return problem('Please add your name.', el.name);
+    if (!vertical) return problem('Please choose your vertical.', el.vertical);
+    if (!commitment) return problem('Please write your commitment.', el.text);
+    if (commitment.length > TEXT_MAX) return problem('Please shorten your commitment a little.', el.text);
+    const body = { name, vertical, commitment, website: $('#website').value };
+    let thumbUrl = '';
+    if (shot){ try { const r = sourceRect(); const big = scaled(shot.img, r.x, r.y, r.w, r.h, PHOTO.w, PHOTO.h), small = scaled(big, 0, 0, PHOTO.w, PHOTO.h, THUMB.w, THUMB.h);
+        body.photo = b64(big, PHOTO.q); body.thumb = b64(small, THUMB.q); thumbUrl = 'data:image/jpeg;base64,' + body.thumb; }
+      catch (err){ return problem('That photo could not be prepared. Please take it again.'); } }
+    else if (kept){ body.keepPhoto = true; thumbUrl = kept; }
+    if (mine && mine.id && mine.token){ body.id = mine.id; body.token = mine.token; }
+    problem(''); el.go.disabled = true; el.go.textContent = 'Adding you…';
+    try {
+      const r = await fetch(API + 'submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(out.error || 'That did not go through. Please try again.');
+      mine = { id: out.id, token: out.token, name, vertical, commitment, thumb: thumbUrl }; store.set(mine); done(true);
+    } catch (err){ problem(err instanceof TypeError ? 'No connection. Please check your signal and try again.' : err.message); }
+    finally { el.go.disabled = false; el.go.textContent = mine ? 'Save my changes' : 'Add me to the wall'; }
+  });
+
+  function initials(name){ const p = String(name || '').trim().split(/\s+/).filter(Boolean); return p.length ? ((Array.from(p[0])[0] || '') + (p.length > 1 ? Array.from(p[p.length - 1])[0] : '')).toUpperCase() : ''; }
+  function done(canChange){
+    $('#d-text').textContent = mine.commitment; $('#d-name').textContent = mine.name; $('#d-vert').textContent = mine.vertical;
+    const im = $('#d-photo'), ini = $('#d-ini');
+    if (mine.thumb){ im.src = mine.thumb; im.alt = 'Your photo'; im.hidden = false; ini.hidden = true; } else { im.hidden = true; ini.hidden = false; ini.textContent = initials(mine.name); }
+    $('#b-change').hidden = !canChange; show('#s-done'); scrollTo(0, 0);
+  }
+  $('#b-change').addEventListener('click', () => {
+    el.name.value = mine.name; el.vertical.value = mine.vertical; el.text.value = mine.commitment; counter();
+    shot = null; kept = mine.thumb || null; paint(); el.go.textContent = 'Save my changes'; problem(''); show('#s-form'); scrollTo(0, 0);
+  });
+
+  /* ---------- start ---------- */
+  async function start(){
+    let open = null;
+    try { const r = await fetch(API + 'status', { cache: 'no-store' }); if (r.ok) open = !!(await r.json()).open; } catch (e){ open = null; }
+    if (open === null) return show('#s-offline');
+    if (mine && mine.id) return done(open);
+    if (!open) return show('#s-closed');
+    paint(); show('#s-form');
+  }
+  $('#b-retry').addEventListener('click', start);
+  start();
+})();

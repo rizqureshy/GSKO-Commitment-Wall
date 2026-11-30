@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Make your commitment · Global Field Kick Off</title>
+<link rel="stylesheet" href="assets/fonts/outfit.css">
+<style>
+/* The entry page. Made for a phone held in one hand: one column, large targets, the same dark room as the wall. */
+:root{
+  --bg:#0A0A0B; --graphite:#161618; --line:rgba(236,230,218,.16); --ivory:#ECE6DA; --silver:#B8B2A8;
+  --quiet:rgba(236,230,218,.55); --crimson:#C8102E; --warn:#E8A08C;
+  --sans:"Outfit","Helvetica Neue",Helvetica,Arial,sans-serif; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;min-height:100dvh;background:
+  radial-gradient(120% 50% at 20% 0%, rgba(120,110,96,.10) 0%, rgba(120,110,96,0) 60%), var(--bg);
+  color:var(--ivory);font-family:var(--sans);font-weight:300;font-size:17px;line-height:1.45}
+[hidden]{display:none!important}
+main{max-width:520px;margin:0 auto;padding:max(22px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) max(36px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--silver)}
+.brand i{width:18px;height:1px;background:var(--crimson)}
+h1{margin:26px 0 6px;font-weight:200;font-size:clamp(32px,9vw,44px);line-height:1.04;letter-spacing:-.015em;text-wrap:balance}
+.lede{margin:0 0 26px;color:var(--silver)}
+form{display:flex;flex-direction:column;gap:26px}
+label,.label{display:block;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--silver);margin-bottom:8px}
+input[type=text],select,textarea{width:100%;background:transparent;border:0;border-bottom:1px solid var(--silver);border-radius:0;padding:10px 0;
+  font:inherit;font-size:20px;font-weight:300;color:var(--ivory);outline:none;appearance:none;-webkit-appearance:none}
+textarea{resize:none;min-height:5.2em;line-height:1.3}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--silver) 50%),linear-gradient(135deg,var(--silver) 50%,transparent 50%);
+  background-position:calc(100% - 14px) 55%,calc(100% - 8px) 55%;background-size:6px 6px;background-repeat:no-repeat;padding-right:28px}
+select option{background:var(--graphite);color:var(--ivory)}
+input::placeholder,textarea::placeholder{color:var(--quiet)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{border-bottom-color:var(--ivory);box-shadow:0 1px 0 var(--ivory)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,a:focus-visible,.frame:focus-visible{outline:1px solid var(--ivory);outline-offset:4px}
+.count{float:right;font-size:11px;letter-spacing:.1em;color:var(--quiet);font-variant-numeric:tabular-nums}
+.count.over{color:var(--warn)}
+
+/* photo */
+.photo{display:grid;grid-template-columns:132px 1fr;gap:18px;align-items:end}
+.frame{position:relative;width:132px;aspect-ratio:4/5;background:var(--graphite);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;touch-action:none;cursor:pointer}
+.frame canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.frame .hint{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--silver);text-align:center;line-height:1.7;padding:8px}
+.frame .hint b{display:block;font-weight:200;font-size:30px;letter-spacing:0;color:var(--ivory);line-height:1}
+.frame.has{cursor:grab}
+.frame.has .hint{display:none}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.side p{margin:0;font-size:14px;color:var(--quiet)}
+.links{display:flex;flex-wrap:wrap;gap:8px 18px}
+.link{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--silver);padding:10px 0;border-bottom:1px solid var(--line)}
+input[type=range]{width:100%;accent-color:var(--ivory);margin:0;height:28px}
+.file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
+.consent{margin:0;font-size:13px;color:var(--quiet)}
+.go{width:100%;min-height:56px;background:var(--ivory);color:#0A0A0B;font-weight:400;font-size:17px;letter-spacing:.04em;border-radius:2px}
+.go[disabled]{opacity:.5;cursor:default}
+.error{margin:0;color:var(--warn);font-size:15px}
+
+/* after */
+.card{margin:26px 0;display:grid;grid-template-columns:112px 1fr;gap:18px;align-items:start}
+.card img,.card .ini{width:112px;aspect-ratio:4/5;object-fit:cover;background:var(--graphite);border:1px solid var(--line);filter:grayscale(1) contrast(1.05)}
+.card .ini{display:grid;place-items:center;font-weight:200;font-size:34px;color:var(--silver);filter:none}
+.card blockquote{margin:0;font-size:20px;line-height:1.22;text-wrap:pretty}
+.card blockquote::after{content:"";display:block;width:22px;height:1px;background:var(--crimson);margin:12px 0}
+.card .who{font-weight:500;font-size:15px}
+.card .vert{font-style:italic;font-size:14px;color:var(--silver)}
+.state h1{margin-top:40px}
+@media (min-width:700px){ main{padding-top:56px} }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span>Global Field Kick Off</span><i></i></div>
+
+  <section id="s-form" hidden>
+    <h1>Make your commitment.</h1>
+    <p class="lede">One sentence, your name and your face. It joins everyone else's on the wall.</p>
+    <form id="form" novalidate>
+      <div>
+        <span class="label" id="l-photo">Your photo</span>
+        <div class="photo">
+          <div class="frame" id="frame" role="button" tabindex="0" aria-labelledby="l-photo" aria-describedby="p-help">
+            <canvas id="preview" width="264" height="330" aria-hidden="true"></canvas>
+            <span class="hint"><b>+</b>Take a photo</span>
+          </div>
+          <div class="side">
+            <p id="p-help">Tap the frame to take a photo. It is shown in black and white.</p>
+            <div id="adjust" hidden>
+              <label for="zoom">Zoom · drag the photo to move it</label>
+              <input id="zoom" type="range" min="1" max="3" step="0.01" value="1">
+            </div>
+            <div class="links">
+              <button type="button" class="link" id="b-choose">Choose a photo</button>
+              <button type="button" class="link" id="b-remove" hidden>Remove</button>
+            </div>
+          </div>
+        </div>
+        <input class="file" id="f-camera" type="file" accept="image/*" capture="user" tabindex="-1" aria-hidden="true">
+        <input class="file" id="f-library" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+      </div>
+      <div>
+        <label for="name">Your name</label>
+        <input id="name" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="First and last name">
+      </div>
+      <div>
+        <label for="vertical">Your vertical</label>
+        <select id="vertical"><option value="">Choose one</option></select>
+      </div>
+      <div>
+        <label for="commitment">Your commitment <span class="count" id="count"></span></label>
+        <textarea id="commitment" rows="3" placeholder="I will …" enterkeyhint="done"></textarea>
+      </div>
+      <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>
+      <p class="consent" id="consent"></p>
+      <p class="error" id="error" role="alert" hidden></p>
+      <button class="go" id="go" type="submit">Add me to the wall</button>
+    </form>
+  </section>
+
+  <section id="s-done" class="state" hidden>
+    <h1>You are on the wall.</h1>
+    <p class="lede">Thank you. Look for yourself on the big screen.</p>
+    <div class="card"><img id="d-photo" alt="" hidden><div class="ini" id="d-ini" hidden></div>
+      <div><blockquote id="d-text"></blockquote><div class="who" id="d-name"></div><div class="vert" id="d-vert"></div></div></div>
+    <button type="button" class="link" id="b-change">Change my commitment</button>
+  </section>
+
+  <section id="s-closed" class="state" hidden>
+    <h1>Entries are closed.</h1>
+    <p class="lede">The wall is being prepared for the big screen. Thank you to everyone who made a commitment.</p>
+  </section>
+
+  <section id="s-offline" class="state" hidden>
+    <h1>This page is not connected.</h1>
+    <p class="lede" id="offline-why">It needs the collecting site to save a commitment. Please open the link or scan the code you were given at the event.</p>
+    <button type="button" class="link" id="b-retry">Try again</button>
+  </section>
+</main>
+<script src="src/config.js"></script>
+<script src="src/join.js"></script>
+</body>
+</html>

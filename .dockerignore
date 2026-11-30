@@ -1,0 +1,8 @@
+# Only what the wall image needs.
+*
+!deploy/nginx.conf
+!annual-connect/index.html
+!annual-connect/src
+!annual-connect/vendor
+!annual-connect/assets
+!annual-connect/wall-data

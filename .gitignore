@@ -1,1 +1,5 @@
 annual-connect/dist/artifact*.html
+# Baked entries are real people's names and photos: never in the public repository.
+annual-connect/wall-data/*
+!annual-connect/wall-data/README.md
+wall-data.zip

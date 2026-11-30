@@ -1,0 +1,12 @@
+{
+  "name": "gfko-commitment-wall-cloud",
+  "private": true,
+  "description": "Cloudflare Worker for the Global Field Kick Off commitment wall: entry API, review API, static pages.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

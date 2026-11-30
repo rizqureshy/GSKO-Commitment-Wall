@@ -17,9 +17,25 @@ window.AC = window.AC || {};
     }`;
   const FRAG = `
     precision highp float;
-    uniform sampler2D uPhotos; uniform sampler2D uInitials; uniform float uPhotoOK; uniform float uDim; uniform float uFogNear; uniform float uFogFar; uniform vec3 uFog; uniform float uTime;
+    uniform sampler2D uPhotos; uniform sampler2D uInitials; uniform sampler2D uA0; uniform sampler2D uA1; uniform sampler2D uA2; uniform sampler2D uS0; uniform sampler2D uS1; uniform float uPhotoOK; uniform float uDim; uniform float uFogNear; uniform float uFogFar; uniform vec3 uFog; uniform float uTime;
     varying vec2 vUv; varying vec4 vRect; varying float vAtlas; varying vec2 vTone; varying vec4 vState; varying float vZ;
-    vec3 samp(vec2 local, float usePhoto){ vec2 uv = vRect.xy + clamp(local, 0.0, 1.0)*vRect.zw; return mix(texture2D(uInitials, uv).rgb, texture2D(uPhotos, uv).rgb, usePhoto); }
+    // vAtlas: 0 sample pool, 1 initials, 2-4 atlases of real prints, 6-7 the full-size photo on the stage; +10 = leave the colour alone
+    vec3 texelOf(vec2 uv, float usePhoto){
+      float a = mod(vAtlas + 0.5, 10.0) - 0.5;
+      if (a < 0.5) return usePhoto > 0.5 ? texture2D(uPhotos, uv).rgb : texture2D(uInitials, uv).rgb;
+      if (a < 1.5) return texture2D(uInitials, uv).rgb;
+      if (a < 2.5) return texture2D(uA0, uv).rgb;
+      if (a < 3.5) return texture2D(uA1, uv).rgb;
+      if (a < 4.5) return texture2D(uA2, uv).rgb;
+      if (a < 6.5) return texture2D(uS0, uv).rgb;
+      return texture2D(uS1, uv).rgb;
+    }
+    vec3 samp(vec2 local, float usePhoto){
+      vec3 c = texelOf(vRect.xy + clamp(local, 0.0, 1.0)*vRect.zw, usePhoto);
+      // people's own photos arrive in colour; the wall is one black-and-white room
+      if (vAtlas > 1.5 && vAtlas < 9.5){ float l = dot(c, vec3(0.299, 0.587, 0.114)); l = (l - 0.5)*1.08 + 0.5; c = vec3(l)*vec3(1.0, 0.985, 0.955); }
+      return c;
+    }
     void main(){
       float alpha = vState.z; float vis = vState.w; float light = vState.y;
       if (alpha*vis < 0.03) discard;
@@ -59,14 +75,14 @@ window.AC = window.AC || {};
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   function createScene(opts){
-    const { stage, canvas, poolSize } = opts; const rm = typeof opts.reducedMotion === 'function' ? opts.reducedMotion : () => !!opts.reducedMotion;
+    const { stage, canvas, poolSize } = opts; const REAL = !!opts.real; const rm = typeof opts.reducedMotion === 'function' ? opts.reducedMotion : () => !!opts.reducedMotion;
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setClearColor(0x000000, 0);
     renderer.outputEncoding = T.sRGBEncoding;
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(36, 16/9, 0.1, 200);
     const BASE = 1.75;           // world height of a scale-1 portrait
-    const MAXN = 1200;
+    const MAXN = 2000;
 
     // ---- atlases ----
     const photoTex = new T.Texture(); photoTex.encoding = T.sRGBEncoding; photoTex.minFilter = T.LinearMipmapLinearFilter; photoTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -75,17 +91,25 @@ window.AC = window.AC || {};
     const ig = initCanvas.getContext('2d'); ig.fillStyle = '#17171a'; ig.fillRect(0, 0, initCanvas.width, initCanvas.height);
     const initTex = new T.CanvasTexture(initCanvas); initTex.encoding = T.sRGBEncoding; initTex.minFilter = T.LinearMipmapLinearFilter;
     let initCount = 0;
-    function drawInitials(cell, name){
-      const x = (cell % ICOLS)*ICW, y = Math.floor(cell/ICOLS)*ICH;
-      const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    function drawInitialsAt(g, x, y, w, h, name){
+      const k = w/96; const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
       const ini = parts.length ? ((Array.from(parts[0])[0] || '') + (parts.length > 1 ? Array.from(parts[parts.length - 1])[0] : '')).toUpperCase() : '·';
-      const g = ig; g.save(); g.beginPath(); g.rect(x, y, ICW, ICH); g.clip();
-      const grd = g.createLinearGradient(x, y, x + ICW, y + ICH); grd.addColorStop(0, '#232326'); grd.addColorStop(1, '#141416'); g.fillStyle = grd; g.fillRect(x, y, ICW, ICH);
-      g.strokeStyle = 'rgba(236,230,218,.14)'; g.lineWidth = 1; g.strokeRect(x + 6.5, y + 6.5, ICW - 13, ICH - 13);
-      g.fillStyle = '#D9D2C5'; g.font = '300 34px Outfit, "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ini, x + ICW/2, y + ICH/2 + 2);
-      g.fillStyle = '#C8102E'; g.fillRect(x + ICW/2 - 9, y + ICH/2 + 30, 18, 1.5);
-      g.restore(); initTex.needsUpdate = true;
+      g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+      const grd = g.createLinearGradient(x, y, x + w, y + h); grd.addColorStop(0, '#232326'); grd.addColorStop(1, '#141416'); g.fillStyle = grd; g.fillRect(x, y, w, h);
+      g.strokeStyle = 'rgba(236,230,218,.14)'; g.lineWidth = 1; g.strokeRect(x + 6.5*k, y + 6.5*k, w - 13*k, h - 13*k);
+      g.fillStyle = '#D9D2C5'; g.font = '300 ' + Math.round(34*k) + 'px Outfit, "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ini, x + w/2, y + h/2 + 2*k);
+      g.fillStyle = '#C8102E'; g.fillRect(x + w/2 - 9*k, y + h/2 + 30*k, 18*k, 1.5*k);
+      g.restore();
     }
+    function drawInitials(cell, name){ drawInitialsAt(ig, (cell % ICOLS)*ICW, Math.floor(cell/ICOLS)*ICH, ICW, ICH, name); initTex.needsUpdate = true; }
+
+    // ---- real walls: every person has a tile in an atlas, their photo or their initials. Atlases are made as they are needed. ----
+    const blankTex = new T.DataTexture(new Uint8Array([23, 23, 26, 255]), 1, 1, T.RGBAFormat); blankTex.needsUpdate = true;
+    const ASZ = (renderer.capabilities.maxTextureSize || 4096) >= 4096 ? 4096 : 2048, TW = ASZ/32, TH = TW*1.25, TCOLS = 32, TROWS = Math.floor(ASZ/TH), TPER = TCOLS*TROWS;
+    const atlases = []; let tileCount = 0, atlasHold = false;
+    // the stage: the full-size photo of whoever has been brought forward. Two, so one can come down while the next goes up.
+    const stageTex = [0, 1].map(() => { const t = new T.Texture(); t.encoding = T.sRGBEncoding; t.minFilter = T.LinearFilter; t.generateMipmaps = false; return t; });
+    const stageOwner = [null, null]; let stageNext = 0;
 
     // ---- instanced portraits ----
     const geo = new T.PlaneGeometry(1, 1);
@@ -96,7 +120,35 @@ window.AC = window.AC || {};
     geo.setAttribute('aTone', new T.InstancedBufferAttribute(aTone, 2));
     const stateAttr = new T.InstancedBufferAttribute(aState, 4).setUsage(T.DynamicDrawUsage); geo.setAttribute('aState', stateAttr);
     const mat = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: {
-      uPhotos: { value: photoTex }, uInitials: { value: initTex }, uPhotoOK: { value: 0 }, uDim: { value: 0 }, uFogNear: { value: 30 }, uFogFar: { value: 98 }, uFog: { value: new T.Color('#121214') }, uTime: { value: 0 } } });
+      uPhotos: { value: photoTex }, uInitials: { value: initTex }, uA0: { value: blankTex }, uA1: { value: blankTex }, uA2: { value: blankTex }, uS0: { value: stageTex[0] }, uS1: { value: stageTex[1] }, uPhotoOK: { value: 0 }, uDim: { value: 0 }, uFogNear: { value: 30 }, uFogFar: { value: 98 }, uFog: { value: new T.Color('#121214') }, uTime: { value: 0 } } });
+    function atlasAt(k){
+      while (atlases.length <= k && atlases.length < 3){ const canvas = document.createElement('canvas'); canvas.width = canvas.height = ASZ; const g = canvas.getContext('2d'); g.fillStyle = '#17171a'; g.fillRect(0, 0, ASZ, ASZ);
+        const tex = new T.CanvasTexture(canvas); tex.encoding = T.sRGBEncoding; tex.minFilter = T.LinearMipmapLinearFilter; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        mat.uniforms['uA' + atlases.length].value = tex; atlases.push({ canvas, g, tex, dirty: false, last: 0 }); }
+      return atlases[Math.min(k, atlases.length - 1)];
+    }
+    /* Point a print at its tile. A narrow print shows the middle of the 4:5 photo rather than squeezing it. */
+    function applyTile(rec){
+      const k = Math.min(2, Math.floor(rec.tile/TPER)), n = rec.tile % TPER, col = n % TCOLS, row = Math.floor(n/TCOLS), crop = Math.min(1, rec.home.aspect/0.8), px = 0.75;
+      const x = col*TW + (1 - crop)*TW/2 + px, w = TW*crop - 2*px, y = row*TH + px, h = TH - 2*px;
+      aRect.set([x/ASZ, 1 - (y + h)/ASZ, w/ASZ, h/ASZ], rec.i*4); aAtlas[rec.i] = (rec.thumb ? 2 : 12) + k;
+      geo.attributes.aRect.needsUpdate = true; geo.attributes.aAtlas.needsUpdate = true;
+    }
+    function paintTile(rec){
+      const A = atlasAt(Math.floor(rec.tile/TPER)), n = rec.tile % TPER, x = (n % TCOLS)*TW, y = Math.floor(n/TCOLS)*TH;
+      if (rec.thumb) A.g.drawImage(rec.thumb, x, y, TW, TH); else drawInitialsAt(A.g, x, y, TW, TH, rec.c.displayName);
+      A.dirty = true; if (rec.stageSlot == null) applyTile(rec);
+    }
+    function offStage(rec){ if (!rec || rec.stageSlot == null) return; stageOwner[rec.stageSlot] = null; rec.stageSlot = null; applyTile(rec); }
+    function toStage(rec){
+      const url = REAL && rec.c.portrait && rec.c.portrait.full; if (!url || rec.stageSlot != null) return;
+      const img = new Image(); img.onload = () => { if (lifted !== rec || rec.stageSlot != null) return;
+        const slot = stageNext; stageNext ^= 1; offStage(stageOwner[slot]);
+        stageTex[slot].image = img; stageTex[slot].needsUpdate = true; stageOwner[slot] = rec; rec.stageSlot = slot;
+        const crop = Math.min(1, rec.home.aspect/0.8); aRect.set([(1 - crop)/2, 0, crop, 1], rec.i*4); aAtlas[rec.i] = 6 + slot;
+        geo.attributes.aRect.needsUpdate = true; geo.attributes.aAtlas.needsUpdate = true; };
+      img.src = url;
+    }
     const mesh = new T.InstancedMesh(geo, mat, MAXN); mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh);
     let rimU = null;
     const ss = (a, b, x) => { const k = clamp((x - a)/(b - a), 0, 1); return k*k*(3 - 2*k); };
@@ -143,9 +195,10 @@ window.AC = window.AC || {};
       const rec = { c, home, i, x: home.x, y: home.y, z: home.z, s: animateIn ? 0.001 : 1, hl: 0, hlT: 0, alpha: 1, alphaT: 1, zoff: animateIn ? 7 : 0, bornAt: performance.now(), animateIn: !!animateIn, hover: 0, lift: 0, liftT: 0 };
       items.push(rec); byId.set(c.id, rec);
       const rng = AC.data.mulberry32(AC.data.hashStr(c.id + ':tone'));
-      if (c.portrait && poolSize > 0){ const p = c.portrait.pool % poolSize; const col = p % 4, row = Math.floor(p/4); aRect.set([col/4, 1 - (row + 1)/3, 1/4, 1/3], i*4); aAtlas[i] = 0; aFlip[i] = rng() > 0.5 ? 1 : 0; }
+      if (REAL){ rec.tile = tileCount++; rec.thumb = null; rec.stageSlot = null; aFlip[i] = 0; paintTile(rec); }
+      else if (c.portrait && poolSize > 0){ const p = c.portrait.pool % poolSize; const col = p % 4, row = Math.floor(p/4); aRect.set([col/4, 1 - (row + 1)/3, 1/4, 1/3], i*4); aAtlas[i] = 0; aFlip[i] = rng() > 0.5 ? 1 : 0; }
       else { const cell = initCount++ % (ICOLS*IROWS); drawInitials(cell, c.displayName); const col = cell % ICOLS, row = Math.floor(cell/ICOLS); aRect.set([col/ICOLS, 1 - (row + 1)/IROWS, 1/ICOLS, 1/IROWS], i*4); aAtlas[i] = 1; aFlip[i] = 0; }
-      aTone[i*2] = 0.86 + rng()*0.26; aTone[i*2 + 1] = 0.92 + rng()*0.2;
+      if (REAL){ aTone[i*2] = 1; aTone[i*2 + 1] = 1; } else { aTone[i*2] = 0.86 + rng()*0.26; aTone[i*2 + 1] = 0.92 + rng()*0.2; }
       aState.set([0, 0, 1, 1], i*4);
       mesh.count = items.length; geo.attributes.aRect.needsUpdate = true; geo.attributes.aAtlas.needsUpdate = true; geo.attributes.aFlip.needsUpdate = true; geo.attributes.aTone.needsUpdate = true;
       return rec;
@@ -310,7 +363,8 @@ window.AC = window.AC || {};
       arcMat.opacity += (arcTarget - arcMat.opacity)*(1 - Math.pow(0.05, dt)); if (arcMat.opacity < 0.01 && arcs.children.length && arcTarget === 0) disposeArcs();
       arcs.visible = arcMat.opacity > 0.01;
       if (ripple.visible){ rippleT += dt; const k = clamp(rippleT/2.2, 0, 1); ripple.scale.setScalar(0.6 + k*4.5); ripple.material.opacity = (1 - k)*0.5; ripple.quaternion.copy(camera.quaternion); if (k >= 1) ripple.visible = false; }
-      renderer.render(scene, camera);
+      if (!atlasHold) for (const A of atlases){ if (A.dirty && now - A.last > 500){ A.tex.needsUpdate = true; A.dirty = false; A.last = now; } }
+      if (!atlasHold) renderer.render(scene, camera);          // nothing to draw while the photos load behind the veil
       if (api.onFrame) api.onFrame(now);
       requestAnimationFrame(tick);
     }
@@ -321,6 +375,12 @@ window.AC = window.AC || {};
       get count(){ return items.length; },
       loadPhotos(url){ return new Promise(res => { const img = new Image(); img.onload = () => { photoTex.image = img; photoTex.needsUpdate = true; mat.uniforms.uPhotoOK.value = 1; photoOK = 1; res(true); }; img.onerror = () => { mat.uniforms.uPhotoOK.value = 0; res(false); }; img.src = url; }); },
       get photosReady(){ return photoOK === 1; },
+      /* Real walls: give a print its small photo (an image that has loaded), or redraw it after its person changed. */
+      setThumb(rec, img){ if (!REAL || !rec) return; rec.thumb = img || null; paintTile(rec); },
+      redraw(rec){ if (!REAL || !rec) return; offStage(rec); if (!rec.c.portrait) rec.thumb = null; paintTile(rec); },
+      /* While many photos are arriving at once, hold the upload and send each sheet to the graphics card once. */
+      holdPhotos(v){ atlasHold = !!v; },
+      get capacity(){ return MAXN; },
       glide(dur){ startGlide(dur); dimTo(0); },
       hold(){ holdCamera(); },
       get gliding(){ return glideOn; },
@@ -332,8 +392,8 @@ window.AC = window.AC || {};
       scrub(d){ if (streamTarget == null) streamTarget = streamPos; streamTarget = Math.max(streamPos - 0.2, Math.min(streamPos + 0.2, streamTarget + d)); },
       get streamPos(){ return streamPos; },
       /* Focus lifts the chosen print out of the stream onto the stage; the stream keeps flowing behind it. */
-      focus(rec){ if (lifted && lifted !== rec) lifted.liftT = 0; setFeatured([rec.c.id]); lifted = rec; rec.liftT = 1; dimTo(0.55); },
-      arrival(rec){ if (lifted && lifted !== rec) lifted.liftT = 0; setFeatured([rec.c.id]); lifted = rec; rec.liftT = 1; dimTo(0.5); ripple.position.set(rec.x, rec.y, rec.z - 0.05); ripple.visible = true; rippleT = 0; },
+      focus(rec){ if (lifted && lifted !== rec) lifted.liftT = 0; setFeatured([rec.c.id]); lifted = rec; rec.liftT = 1; dimTo(0.55); toStage(rec); },
+      arrival(rec){ if (lifted && lifted !== rec) lifted.liftT = 0; setFeatured([rec.c.id]); lifted = rec; rec.liftT = 1; dimTo(0.5); toStage(rec); ripple.position.set(rec.x, rec.y, rec.z - 0.05); ripple.visible = true; rippleT = 0; },
       get lifted(){ return lifted; },
       group(recs, dur){ holdCamera(); streamSpeedT = 0; setFeatured(recs.map(r => r.c.id)); frame(recs, 'group', dur == null ? 2200 : dur); dimTo(0.75); showArcs(recs); },
       pulse(ids){ ids.forEach(id => { const r = byId.get(id); if (r){ r.hl = 0.5; } }); },

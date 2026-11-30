@@ -13,6 +13,14 @@ window.AC = window.AC || {};
   const ORDER = ['listening', 'learning', 'execution', 'colleagues', 'customers', 'collaboration'];
   const STRETCH = {};
   ORDER.forEach((id, i) => { STRETCH[id] = [i/ORDER.length, (i + 1)/ORDER.length]; });
+  /* Real walls group by vertical. Each band is as long as its share of the people, with a floor so a small
+     vertical still reads as a reach of the stream; that keeps the density even from end to end. Call before adding. */
+  function setOrder(ids, counts){
+    ORDER.length = 0; Object.keys(STRETCH).forEach(k => delete STRETCH[k]); ids.forEach(id => ORDER.push(id)); if (!ORDER.length) return;
+    const total = ORDER.reduce((n, id) => n + ((counts && counts[id]) || 0), 0);
+    const w = ORDER.map(id => total ? Math.max((counts[id] || 0)/total, 0.04) : 1); const sum = w.reduce((a, b) => a + b, 0);
+    let at = 0; ORDER.forEach((id, i) => { STRETCH[id] = [at, at + w[i]/sum]; at += w[i]/sum; });
+  }
 
   // Spine of the stream: a long horizontal run from the horizon across the frame, then a bend forward toward the
   // viewer. A cubic curve in the ground plane; t = 0 at the horizon (far left), t = 1 just past the viewer.
@@ -72,5 +80,5 @@ window.AC = window.AC || {};
   // Horizon: a planet limb far behind the stream, low and to the left. The stream rises from just above its edge.
   const HORIZON = { center: { x: -118, y: -186, z: -150 }, radius: 176 };
 
-  AC.layout = { homeFor, place, spine, cameraAt, ORDER, HORIZON, STREAM_PERIOD: 150 };
+  AC.layout = { homeFor, place, spine, cameraAt, ORDER, setOrder, HORIZON, STREAM_PERIOD: 150 };
 })(window.AC);
