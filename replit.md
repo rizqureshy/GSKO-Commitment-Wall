@@ -28,7 +28,9 @@ wall shown on a big screen. Organisers review entries.
 Use **Replit-managed Clerk Auth**. Requirements, all of them:
 
 - **Email verification code only.** No passwords, no Google, GitHub, Apple or X sign-in. A person types their email,
-  receives a code, enters it. New people are signed up by the same step.
+  receives a code, enters it. New people are signed up by the same step. This already works through the page's own
+  form whatever Clerk's password and social settings are; those settings should still be switched off.
+- For testing in development, Clerk accepts any address containing `+clerk_test` with the code `424242` and sends no email.
 - The server decides who is allowed; Clerk only proves the email address.
 
 Only two files may know about Clerk:
@@ -36,8 +38,11 @@ Only two files may know about Clerk:
 - `server/auth.js` — written for `@clerk/express` and already adapted to Replit's Clerk setup (the `/api/__clerk` proxy
   on a published app). It switches to Clerk when `CLERK_SECRET_KEY` is set. Change it only if sign-in is broken. Keep the exported functions and what they return exactly as they are:
   `install(app)`, `currentUser(req)` → `{ id, email, verified }` or `null`, `clientConfig()`, `devRoutes(app)`.
-- `public/signin.html` — loads Clerk's browser script and mounts the sign-in box. Adjust the loading code only if needed.
-  Keep the page's look, its wording, and the way it calls `/api/me` and then goes to the `next` page.
+- `public/signin.html` — loads Clerk's browser script and runs sign-in through **the page's own two-step form**: an email
+  field, then a six-digit code. It does not mount Clerk's sign-in component and must not: that component shows a
+  password field and social buttons, which this app must never show. Clerk on Replit requires every account to have
+  a password, so the page gives a new account a random one that nobody sees; do not remove that. Keep the page's
+  look, its wording, and the way it calls `/api/me` and then goes to the `next` page.
 
 Do not add React, Clerk React components, or new sign-in or sign-up pages. `auth.install(app)` must stay the first
 middleware in `server/index.js`, before `express.json()`.

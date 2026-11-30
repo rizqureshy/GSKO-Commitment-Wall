@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import * as auth from './auth.js';
-import { who, ownPagesOnly } from './access.js';
+import { who, ownPagesOnly, isAllowed } from './access.js';
 import { init } from './db.js';
 import { routes } from './routes.js';
 
@@ -31,6 +31,15 @@ app.use(ownPagesOnly);
 app.get('/healthz', (req, res) => res.type('text/plain').send('ok\n'));
 app.get('/api/auth/config', (req, res) => res.set('cache-control', 'no-store').json(auth.clientConfig()));
 auth.devRoutes(app);
+/* Before a code is sent, the sign-in page asks whether an address may take part, so nobody else is emailed. */
+const checks = new Map();
+app.post('/api/auth/check', (req, res) => {
+  const ip = req.ip || '', now = Date.now(); const c = checks.get(ip) || { n: 0, at: now };
+  if (now - c.at > 60000){ c.n = 0; c.at = now; } c.n++; checks.set(ip, c); if (checks.size > 20000) checks.clear();
+  if (c.n > 30) return res.status(429).json({ error: 'Too many tries. Please wait a minute.' });
+  const email = String((req.body && req.body.email) || '').trim().toLowerCase();
+  res.set('cache-control', 'no-store').json({ allowed: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && isAllowed(email) });
+});
 
 /* ---------- pages ---------- */
 const send = (res, file) => res.set('cache-control', 'no-store').sendFile(path.join(PUBLIC, file));
