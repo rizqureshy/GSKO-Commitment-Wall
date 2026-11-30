@@ -37,6 +37,8 @@ button:focus-visible,a:focus-visible{outline:1px solid var(--ivory);outline-offs
 .devflag{display:inline-block;margin-bottom:18px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--warn);border:1px solid var(--warn);padding:3px 8px;border-radius:2px}
 #clerk{margin-top:6px;min-height:120px}
 #clerk:empty{min-height:0;margin:0}
+/* Email and code only: the other ways in are switched off in Clerk, and never offered here either. */
+#clerk .cl-socialButtons,#clerk .cl-socialButtonsRoot,#clerk .cl-dividerRow{display:none!important}
 @media (min-width:700px){ main{padding-top:56px} }
 </style>
 </head>
@@ -117,14 +119,20 @@ button:focus-visible,a:focus-visible{outline:1px solid var(--ivory);outline-offs
     await new Promise((res, rej) => { const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
       s.setAttribute('data-clerk-publishable-key', key); if (proxy) s.setAttribute('data-clerk-proxy-url', proxy);
       s.src = base + '/npm/@clerk/clerk-js@6/dist/clerk.browser.js'; s.onload = res; s.onerror = () => rej(new Error('script')); document.head.appendChild(s); });
-    await window.Clerk.load(proxy ? { proxyUrl: proxy } : {});
+    const words = { signIn: { start: { title: 'Your work email', titleCombined: 'Your work email', subtitle: 'We will send a code to it.', subtitleCombined: 'We will send a code to it.' } },
+      signUp: { start: { title: 'Your work email', titleCombined: 'Your work email', subtitle: 'We will send a code to it.', subtitleCombined: 'We will send a code to it.' } } };
+    // Clerk 6 ships its mounted sign-in components in a separate browser bundle.
+    await new Promise((res, rej) => { const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
+      s.src = base + '/npm/@clerk/ui@1/dist/ui.browser.js'; s.onload = res; s.onerror = () => rej(new Error('ui script')); document.head.appendChild(s); });
+    await window.Clerk.load({ proxyUrl: proxy || undefined, ui: { ClerkUI: window.__internal_ClerkUICtor }, localization: words });
     if (signingOut){ await window.Clerk.signOut(); history.replaceState(null, '', '/signin'); }
     else if (window.Clerk.user && await settle()) return;
     show('#s-signin');
     // After the code is accepted Clerk comes back to this page, which then sends the person on.
     window.Clerk.mountSignIn($('#clerk'), { withSignUp: true, forceRedirectUrl: here, signUpForceRedirectUrl: here,
       appearance: { variables: { colorPrimary: '#ECE6DA', colorBackground: '#161618', colorText: '#ECE6DA', colorTextSecondary: '#B8B2A8', colorInputBackground: '#0A0A0B', colorInputText: '#ECE6DA',
-        colorTextOnPrimaryBackground: '#0A0A0B', colorDanger: '#E8A08C', borderRadius: '2px', fontFamily: '"Outfit","Helvetica Neue",Helvetica,Arial,sans-serif' } } });
+        colorTextOnPrimaryBackground: '#0A0A0B', colorDanger: '#E8A08C', borderRadius: '2px', fontFamily: '"Outfit","Helvetica Neue",Helvetica,Arial,sans-serif' },
+        elements: { socialButtons: { display: 'none' }, socialButtonsRoot: { display: 'none' }, dividerRow: { display: 'none' } } } });
   }
 
   (async function start(){
@@ -133,7 +141,7 @@ button:focus-visible,a:focus-visible{outline:1px solid var(--ivory);outline-offs
       if (cfg && cfg.provider === 'dev') return await startDev();
       if (cfg && cfg.provider === 'clerk' && cfg.publishableKey) return await startClerk(cfg);
       show('#s-none');
-    } catch (e){ show('#s-signin'); problem('Sign-in could not load. Please refresh the page.'); }
+    } catch (e){ console.error(e); show('#s-signin'); problem('Sign-in could not load. Please refresh the page.'); }
   })();
 })();
 </script>
