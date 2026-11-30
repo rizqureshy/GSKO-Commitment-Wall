@@ -1,19 +1,15 @@
 /* Global Field Kick Off — the entry page.
    Name, vertical, commitment and a photo. The photo is cropped and shrunk here, in the browser, before anything is
    sent: one portrait for the stage and one small print for the stream. Re-encoding it also drops the camera's
-   hidden details (location, device). What is sent is what is stored; nothing needs cleaning up afterwards. */
+   hidden details (location, device). What is sent is what is stored; nothing needs cleaning up afterwards.
+   The page is only reached signed in; the server knows who is sending, so there is one entry per person. */
 (function () {
   'use strict';
   const CFG = (window.AC && AC.CONFIG) || {};
   const $ = s => document.querySelector(s);
-  const API = 'api/';
+  const API = '/api/';
   const PHOTO = { w: 560, h: 700, q: 0.82 }, THUMB = { w: 128, h: 160, q: 0.8 }, ASPECT = 0.8;
-  const KEY = 'gfko-entry';
-  const store = {
-    get(){ try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e){ return null; } },
-    set(v){ try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e){} },
-    clear(){ try { localStorage.removeItem(KEY); } catch (e){} }
-  };
+  const toSignIn = () => { location.href = '/signin?next=' + encodeURIComponent('/join'); };
   const sections = ['#s-form', '#s-done', '#s-closed', '#s-offline'];
   const show = id => sections.forEach(s => { $(s).hidden = s !== id; });
   const el = { form: $('#form'), name: $('#name'), vertical: $('#vertical'), text: $('#commitment'), count: $('#count'), error: $('#error'), go: $('#go'),
@@ -76,7 +72,7 @@
   el.frame.addEventListener('pointercancel', () => { drag = null; });
 
   /* ---------- sending ---------- */
-  let mine = store.get();
+  let mine = null;          // my entry, as the server has it
   el.form.addEventListener('submit', async e => {
     e.preventDefault();
     const name = el.name.value.replace(/\s+/g, ' ').trim(), vertical = el.vertical.value, commitment = el.text.value.replace(/\s+/g, ' ').trim();
@@ -84,19 +80,19 @@
     if (!vertical) return problem('Please choose your vertical.', el.vertical);
     if (!commitment) return problem('Please write your commitment.', el.text);
     if (commitment.length > TEXT_MAX) return problem('Please shorten your commitment a little.', el.text);
-    const body = { name, vertical, commitment, website: $('#website').value };
+    const body = { name, vertical, commitment };
     let thumbUrl = '';
     if (shot){ try { const r = sourceRect(); const big = scaled(shot.img, r.x, r.y, r.w, r.h, PHOTO.w, PHOTO.h), small = scaled(big, 0, 0, PHOTO.w, PHOTO.h, THUMB.w, THUMB.h);
         body.photo = b64(big, PHOTO.q); body.thumb = b64(small, THUMB.q); thumbUrl = 'data:image/jpeg;base64,' + body.thumb; }
       catch (err){ return problem('That photo could not be prepared. Please take it again.'); } }
     else if (kept){ body.keepPhoto = true; thumbUrl = kept; }
-    if (mine && mine.id && mine.token){ body.id = mine.id; body.token = mine.token; }
     problem(''); el.go.disabled = true; el.go.textContent = 'Adding you…';
     try {
-      const r = await fetch(API + 'submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch(API + 'entry', { method: 'POST', headers: { 'content-type': 'application/json', 'x-gfko': '1' }, body: JSON.stringify(body) });
       const out = await r.json().catch(() => ({}));
+      if (r.status === 401 || out.denied) return toSignIn();
       if (!r.ok) throw new Error(out.error || 'That did not go through. Please try again.');
-      mine = { id: out.id, token: out.token, name, vertical, commitment, thumb: thumbUrl }; store.set(mine); done(true);
+      mine = { id: out.id, name, vertical, commitment, thumb: thumbUrl }; done(true);
     } catch (err){ problem(err instanceof TypeError ? 'No connection. Please check your signal and try again.' : err.message); }
     finally { el.go.disabled = false; el.go.textContent = mine ? 'Save my changes' : 'Add me to the wall'; }
   });
@@ -115,11 +111,15 @@
 
   /* ---------- start ---------- */
   async function start(){
-    let open = null;
-    try { const r = await fetch(API + 'status', { cache: 'no-store' }); if (r.ok) open = !!(await r.json()).open; } catch (e){ open = null; }
-    if (open === null) return show('#s-offline');
-    if (mine && mine.id) return done(open);
-    if (!open) return show('#s-closed');
+    let me = null, status = 0;
+    try { const r = await fetch(API + 'me', { cache: 'no-store' }); status = r.status; me = await r.json(); } catch (e){ return show('#s-offline'); }
+    if (status === 401 || status === 403) return toSignIn();
+    if (status !== 200 || !me) return show('#s-offline');
+    $('#who').textContent = me.email; $('#account').hidden = false;
+    $('#a-wall').hidden = !me.wall; $('#a-review').hidden = !me.organiser;
+    if (me.entry){ mine = { id: me.entry.id, name: me.entry.name, vertical: me.entry.vertical, commitment: me.entry.commitment, thumb: me.entry.thumb ? 'data:image/jpeg;base64,' + me.entry.thumb : '' }; return done(me.open); }
+    if (!me.open) return show('#s-closed');
+    if (!el.name.value && me.suggestedName) el.name.value = me.suggestedName;
     paint(); show('#s-form');
   }
   $('#b-retry').addEventListener('click', start);

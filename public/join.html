@@ -53,7 +53,9 @@ button:focus-visible,a:focus-visible,.frame:focus-visible{outline:1px solid var(
 .link{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--silver);padding:10px 0;border-bottom:1px solid var(--line)}
 input[type=range]{width:100%;accent-color:var(--ivory);margin:0;height:28px}
 .file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.account{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--quiet);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.account a{color:var(--silver);text-underline-offset:4px}
+.account span{overflow-wrap:anywhere}
 
 .consent{margin:0;font-size:13px;color:var(--quiet)}
 .go{width:100%;min-height:56px;background:var(--ivory);color:#0A0A0B;font-weight:400;font-size:17px;letter-spacing:.04em;border-radius:2px}
@@ -114,7 +116,6 @@ input[type=range]{width:100%;accent-color:var(--ivory);margin:0;height:28px}
         <label for="commitment">Your commitment <span class="count" id="count"></span></label>
         <textarea id="commitment" rows="3" placeholder="I will …" enterkeyhint="done"></textarea>
       </div>
-      <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>
       <p class="consent" id="consent"></p>
       <p class="error" id="error" role="alert" hidden></p>
       <button class="go" id="go" type="submit">Add me to the wall</button>
@@ -135,10 +136,11 @@ input[type=range]{width:100%;accent-color:var(--ivory);margin:0;height:28px}
   </section>
 
   <section id="s-offline" class="state" hidden>
-    <h1>This page is not connected.</h1>
-    <p class="lede" id="offline-why">It needs the collecting site to save a commitment. Please open the link or scan the code you were given at the event.</p>
+    <h1>No connection.</h1>
+    <p class="lede" id="offline-why">The wall could not be reached. Please check your signal and try again.</p>
     <button type="button" class="link" id="b-retry">Try again</button>
   </section>
+  <p class="account" id="account" hidden><span>Signed in as <span id="who"></span></span><a id="a-wall" href="/wall" hidden>See the wall</a><a id="a-review" href="/review" hidden>Review</a><a href="/signin?out=1">Sign out</a></p>
 </main>
 <script src="src/config.js"></script>
 <script src="src/join.js"></script>

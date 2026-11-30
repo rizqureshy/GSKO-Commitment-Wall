@@ -16,7 +16,7 @@ window.AC = window.AC || {};
   const stage = $('#stage');
   if (!window.THREE){ stage.classList.add('nogl'); return; }
 
-  /* The people come from the baked folder, the collecting site, or the sample set: see source.js. */
+  /* The people come from this site, or from the sample set: see source.js. */
   AC.source.open(params).then(boot, e => { console.error(e); const a = AC.data.createLocalAdapter({ count: COUNT }); a.real = false; boot(a); });
   function boot(adapter){
   const REAL = !!adapter.real;
