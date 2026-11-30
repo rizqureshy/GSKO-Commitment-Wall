@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "GFKO Commitment Wall"
+title = "GFKO Commitment"
 description = "The original Node.js Express commitment wall imported from the gfko-replit branch."
 version = "1.0.0"
 id = "artifacts/gfko-commitment-wall"
