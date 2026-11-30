@@ -108,13 +108,14 @@ button:focus-visible,a:focus-visible{outline:1px solid var(--ivory);outline-offs
   }
 
   async function startClerk(cfg){
-    // The address of Clerk's browser script is carried inside the publishable key; a published app reaches Clerk through /__clerk.
-    let host = ''; try { host = atob(cfg.publishableKey.split('_')[2] || '').replace(/\$+$/, ''); } catch (e){}
-    const proxy = cfg.proxied ? location.origin + '/__clerk' : '';
+    // Replit's published domains use their own Clerk hostname; test keys stay unchanged.
+    const key = cfg.publishableKey.startsWith('pk_test_') ? cfg.publishableKey : 'pk_live_' + btoa('clerk.' + location.hostname.toLowerCase() + '$');
+    let host = ''; try { host = atob(key.split('_')[2] || '').replace(/\$+$/, ''); } catch (e){}
+    const proxy = cfg.proxied ? location.origin + '/api/__clerk' : '';
     const base = proxy || (host ? 'https://' + host : '');
     if (!base) return show('#s-none');
     await new Promise((res, rej) => { const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
-      s.setAttribute('data-clerk-publishable-key', cfg.publishableKey); if (proxy) s.setAttribute('data-clerk-proxy-url', proxy);
+      s.setAttribute('data-clerk-publishable-key', key); if (proxy) s.setAttribute('data-clerk-proxy-url', proxy);
       s.src = base + '/npm/@clerk/clerk-js@6/dist/clerk.browser.js'; s.onload = res; s.onerror = () => rej(new Error('script')); document.head.appendChild(s); });
     await window.Clerk.load(proxy ? { proxyUrl: proxy } : {});
     if (signingOut){ await window.Clerk.signOut(); history.replaceState(null, '', '/signin'); }

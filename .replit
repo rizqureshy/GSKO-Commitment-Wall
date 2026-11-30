@@ -1,0 +1,14 @@
+modules = ["nodejs-24", "python-base-3.13", "postgresql-16"]
+
+[deployment]
+router = "application"
+deploymentTarget = "autoscale"
+
+[workflows]
+runButton = "Project"
+
+[agent]
+expertMode = true
+
+[nix]
+channel = "stable-25_05"

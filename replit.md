@@ -33,9 +33,8 @@ Use **Replit-managed Clerk Auth**. Requirements, all of them:
 
 Only two files may know about Clerk:
 
-- `server/auth.js` — already written for `@clerk/express`. It switches to Clerk when `CLERK_SECRET_KEY` is set, and
-  mounts `clerkMiddleware` with the `/__clerk` proxy on a published app. Adjust it only if Replit's Clerk setup needs
-  something different. Keep the exported functions and what they return exactly as they are:
+- `server/auth.js` — written for `@clerk/express` and already adapted to Replit's Clerk setup (the `/api/__clerk` proxy
+  on a published app). It switches to Clerk when `CLERK_SECRET_KEY` is set. Change it only if sign-in is broken. Keep the exported functions and what they return exactly as they are:
   `install(app)`, `currentUser(req)` → `{ id, email, verified }` or `null`, `clientConfig()`, `devRoutes(app)`.
 - `public/signin.html` — loads Clerk's browser script and mounts the sign-in box. Adjust the loading code only if needed.
   Keep the page's look, its wording, and the way it calls `/api/me` and then goes to the `next` page.

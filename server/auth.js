@@ -10,6 +10,49 @@
      none   Neither.  Nobody can sign in and every protected request is refused.  The safe default. */
 
 import crypto from 'node:crypto';
+import https from 'node:https';
+import { publishableKeyFromHost } from '@clerk/shared/keys';
+
+// Replit supplies this only when publishing; development uses Clerk directly.
+const PROXY_URL = process.env.CLERK_PROXY_URL || '';
+const PROXY_PATH = '/api/__clerk';
+
+function proxyHost(req){
+  const forwarded = req.headers['x-forwarded-host'];
+  return String((Array.isArray(forwarded) ? forwarded[0] : forwarded) || req.headers.host || '').split(',')[0].trim();
+}
+
+// Keep Clerk's proxy ahead of the body parsers, within this sign-in module.
+function clerkProxy(req, res, next){
+  if (!PROXY_URL) return next();
+  const headers = { ...req.headers, host: 'frontend-api.clerk.dev',
+    'clerk-proxy-url': `https://${proxyHost(req)}${PROXY_PATH}`,
+    'clerk-secret-key': process.env.CLERK_SECRET_KEY };
+  for (const name of ['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'te', 'trailer', 'proxy-authorization', 'proxy-authenticate']) delete headers[name];
+  const upstream = https.request({
+    hostname: 'frontend-api.clerk.dev', method: req.method,
+    path: req.originalUrl.slice(PROXY_PATH.length) || '/', headers,
+  }, response => {
+    // Buffer the untouched bytes: the publishing edge requires Content-Length.
+    const chunks = [];
+    response.on('data', chunk => chunks.push(chunk));
+    response.on('end', () => {
+      if (res.destroyed) return;
+      const body = Buffer.concat(chunks), outgoing = { ...response.headers };
+      for (const name of ['connection', 'keep-alive', 'transfer-encoding']) delete outgoing[name];
+      const status = response.statusCode || 502;
+      if (status < 200 || status === 204) delete outgoing['content-length'];
+      else if (req.method !== 'HEAD' && status !== 304) outgoing['content-length'] = String(body.length);
+      res.writeHead(status, outgoing);
+      res.end(body);
+    });
+    response.on('error', () => { if (!res.headersSent) res.writeHead(502, { 'content-length': '0' }); res.end(); });
+  });
+  upstream.setTimeout(30000, () => upstream.destroy());
+  upstream.on('error', () => { if (!res.headersSent) res.writeHead(502, { 'content-length': '0' }); res.end(); });
+  req.on('aborted', () => upstream.destroy());
+  req.pipe(upstream);
+}
 
 const PUBLISHED = !!process.env.REPLIT_DEPLOYMENT;
 export const MODE = process.env.CLERK_SECRET_KEY ? 'clerk' : (process.env.AUTH_MODE === 'dev' && !PUBLISHED ? 'dev' : 'none');
@@ -30,8 +73,11 @@ function cookie(req, name){
 export async function install(app){
   if (MODE === 'clerk'){
     clerk = await import('@clerk/express');
-    // On a published Replit app the browser talks to Clerk through this app, at /__clerk.
-    app.use(clerk.clerkMiddleware({ frontendApiProxy: { enabled: PUBLISHED } }));
+    app.use(PROXY_PATH, clerkProxy);
+    app.use(clerk.clerkMiddleware(req => ({
+      publishableKey: publishableKeyFromHost(proxyHost(req), process.env.CLERK_PUBLISHABLE_KEY),
+      proxyUrl: PROXY_URL || undefined,
+    })));
   }
   if (MODE === 'dev'){
     console.warn('[auth] DEVELOPMENT SIGN-IN IS ON: anyone can sign in as any address. Never use this for real entries.');
@@ -63,7 +109,7 @@ export async function currentUser(req){
 
 /* What the sign-in page needs to know.  Nothing secret. */
 export function clientConfig(){
-  return { provider: MODE, publishableKey: MODE === 'clerk' ? (process.env.CLERK_PUBLISHABLE_KEY || '') : '', proxied: MODE === 'clerk' && PUBLISHED };
+  return { provider: MODE, publishableKey: MODE === 'clerk' ? (process.env.CLERK_PUBLISHABLE_KEY || '') : '', proxied: MODE === 'clerk' && !!PROXY_URL };
 }
 
 /* Development sign-in routes.  They do not exist in any other mode. */
