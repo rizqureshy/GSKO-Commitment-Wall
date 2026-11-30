@@ -40,7 +40,8 @@ Only two files may know about Clerk:
   `install(app)`, `currentUser(req)` → `{ id, email, verified }` or `null`, `clientConfig()`, `devRoutes(app)`.
 - `public/signin.html` — loads Clerk's browser script and runs sign-in through **the page's own two-step form**: an email
   field, then a six-digit code. It does not mount Clerk's sign-in component and must not: that component shows a
-  password field and social buttons, which this app must never show. Clerk on Replit requires every account to have
+  password field and social buttons, which this app must never show. Clerk's UI bundle is loaded for one reason only:
+  so Clerk can show its own short protection check when it holds a sign-in (`protect_check`). Clerk on Replit requires every account to have
   a password, so the page gives a new account a random one that nobody sees; do not remove that. Keep the page's
   look, its wording, and the way it calls `/api/me` and then goes to the `next` page.
 

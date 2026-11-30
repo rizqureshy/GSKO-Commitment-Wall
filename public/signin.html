@@ -134,8 +134,14 @@ input[type=text]{width:100%;background:transparent;border:0;border-bottom:1px so
     await new Promise((res, rej) => { const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
       s.setAttribute('data-clerk-publishable-key', key); if (proxy) s.setAttribute('data-clerk-proxy-url', proxy);
       s.src = base + '/npm/@clerk/clerk-js@6/dist/clerk.browser.js'; s.onload = res; s.onerror = () => rej(new Error('script')); document.head.appendChild(s); });
+    // Clerk's screens are not used, but its UI bundle is still needed for one thing: the short "are you a person"
+    // check Clerk sometimes asks for before it will finish a sign-in. See cleared() below.
+    await new Promise((res, rej) => { const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
+      s.src = base + '/npm/@clerk/ui@1/dist/ui.browser.js'; s.onload = res; s.onerror = () => rej(new Error('ui script')); document.head.appendChild(s); });
     const C = window.Clerk;
-    await C.load({ proxyUrl: proxy || undefined });
+    await C.load({ proxyUrl: proxy || undefined, ui: { ClerkUI: window.__internal_ClerkUICtor },
+      appearance: { variables: { colorPrimary: '#ECE6DA', colorBackground: '#161618', colorText: '#ECE6DA', colorTextSecondary: '#B8B2A8', colorInputBackground: '#0A0A0B', colorInputText: '#ECE6DA',
+        colorTextOnPrimaryBackground: '#0A0A0B', colorDanger: '#E8A08C', borderRadius: '2px', fontFamily: '"Outfit","Helvetica Neue",Helvetica,Arial,sans-serif' } } });
     if (signingOut){ await C.signOut(); history.replaceState(null, '', '/signin'); }
     else if (C.user && await settle()) return;
 
@@ -153,17 +159,22 @@ input[type=text]{width:100%;background:transparent;border:0;border-bottom:1px so
        random one that is never shown, stored or sent anywhere else. Signing in is always by code. */
     const unused = () => { const a = crypto.getRandomValues(new Uint8Array(30)); return btoa(String.fromCharCode(...a)) + 'aZ9!'; };
 
+    /* At any step Clerk may hold a sign-in until a quick check that a person is there has been passed. Clerk shows
+       that check itself, in a small window; when it closes, the held step has gone through. */
+    const held = r => !!(r && (r.protectCheck || r.status === 'needs_protect_check' || (r.missingFields || []).includes('protect_check')));
+    async function cleared(r){ for (let i = 0; i < 3 && held(r); i++) await C.__internal_openProtectCheckModal({ resource: r }); return r; }
+
     async function sendCode(){
       try {                                                             // someone who has signed in before
-        const si = await C.client.signIn.create({ identifier: email });
+        const si = await cleared(await C.client.signIn.create({ identifier: email }));
         const f = (si.supportedFirstFactors || []).find(x => x.strategy === 'email_code');
         if (!f) throw new Error('nocode');
-        await si.prepareFirstFactor({ strategy: 'email_code', emailAddressId: f.emailAddressId });
+        await cleared(await si.prepareFirstFactor({ strategy: 'email_code', emailAddressId: f.emailAddressId }));
         flow = 'in'; return;
       } catch (e){ if (codeOf(e) !== 'form_identifier_not_found') throw e; }
-      let su = await C.client.signUp.create({ emailAddress: email });    // a first visit
-      if ((su.missingFields || []).includes('password')) su = await su.update({ password: unused() });
-      await su.prepareEmailAddressVerification({ strategy: 'email_code' });
+      let su = await cleared(await C.client.signUp.create({ emailAddress: email }));    // a first visit
+      if ((su.missingFields || []).includes('password')) su = await cleared(await su.update({ password: unused() }));
+      await cleared(await su.prepareEmailAddressVerification({ strategy: 'email_code' }));
       flow = 'up';
     }
     function cooldown(){ cool = 30; again.disabled = true; const t = setInterval(() => { cool--; again.textContent = cool > 0 ? 'Send a new code (' + cool + ')' : 'Send a new code'; if (cool <= 0){ again.disabled = false; clearInterval(t); } }, 1000); again.textContent = 'Send a new code (30)'; }
@@ -190,8 +201,8 @@ input[type=text]{width:100%;background:transparent;border:0;border-bottom:1px so
       const value = code.value.replace(/\D/g, ''); if (value.length !== 6) return problem('Please enter the 6-digit code from the email.');
       lock(fCode, true);
       try {
-        const r = flow === 'in' ? await C.client.signIn.attemptFirstFactor({ strategy: 'email_code', code: value }) : await C.client.signUp.attemptEmailAddressVerification({ code: value });
-        if (r.status !== 'complete' || !r.createdSessionId){ problem('Sign-in could not be finished. Please try again, or use a different email.'); return; }
+        const r = await cleared(flow === 'in' ? await C.client.signIn.attemptFirstFactor({ strategy: 'email_code', code: value }) : await C.client.signUp.attemptEmailAddressVerification({ code: value }));
+        if (r.status !== 'complete' || !r.createdSessionId){ console.error('sign-in not complete', r.status, r.missingFields); problem('Sign-in could not be finished. Please try again, or use a different email.'); return; }
         await C.setActive({ session: r.createdSessionId });
         if (!(await settle())) problem('You are signed in, but the wall could not be reached. Please refresh the page.');
       } catch (err){ console.error(err); problem(say(err)); code.select(); }
