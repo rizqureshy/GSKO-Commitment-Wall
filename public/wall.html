@@ -6,6 +6,8 @@
 <title>Global Field Kick Off</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/brand/equinix-mark.png">
+<link rel="apple-touch-icon" href="/assets/brand/equinix-touch.png">
 <link rel="stylesheet" href="assets/fonts/outfit.css">
 <style>
 /* Layout: one immersive world. The canvas fills the viewport; type sits in the margins like an exhibition caption.
@@ -17,7 +19,7 @@
   --ivory:#ECE6DA;
   --silver:#B8B2A8;
   --quiet:rgba(236,230,218,.52);
-  --crimson:#C8102E;
+  --crimson:#ED1C24;
   --ember:#D9B98A;
   --sans:"Outfit","Helvetica Neue",Helvetica,Arial,sans-serif;
   color-scheme:dark;
@@ -49,6 +51,9 @@ p{margin:0}
 .chrome>*{pointer-events:auto}
 .brand{position:absolute;left:max(28px,env(safe-area-inset-left,0px));top:max(22px,env(safe-area-inset-top,0px));display:flex;align-items:center;gap:14px;font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--silver)}
 .brand i{width:22px;height:1px;background:var(--crimson)}
+.brand .logo{height:24px;width:auto;display:block}
+.brand .sep{width:1px;height:16px;background:var(--line)}
+.brand .event{display:flex;align-items:center;gap:14px}
 .meta{text-shadow:0 1px 12px rgba(0,0,0,.8);position:absolute;right:max(28px,env(safe-area-inset-right,0px));top:max(22px,env(safe-area-inset-top,0px));display:flex;align-items:center;gap:22px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--quiet)}
 .meta b{font-weight:400;color:var(--ivory);font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .meta .chip{padding:5px 10px;border:1px solid var(--line);border-radius:2px;color:var(--silver)}
@@ -153,7 +158,7 @@ nav.bottom button[aria-pressed="true"]{text-decoration:underline;text-underline-
 
 /* phones and narrow screens */
 @media (max-width:900px){
-  #title{max-width:86vw;top:clamp(64px,10vh,110px)}
+  #title{max-width:86vw;top:clamp(88px,12vh,124px)}
   .meta .chip,.meta #mode,.tools #b-full{display:none}
   #focus{left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));width:auto;top:auto;bottom:max(76px,calc(env(safe-area-inset-bottom,0px) + 76px));transform:translateY(12px);gap:12px}
   #focus.long #f-text{font-size:clamp(17px,4.6vw,24px)}
@@ -163,7 +168,10 @@ nav.bottom button[aria-pressed="true"]{text-decoration:underline;text-underline-
   nav.bottom{left:max(16px,env(safe-area-inset-left,0px));font-size:14px}
   nav.bottom button{padding:10px 12px}
   .tools{right:max(16px,env(safe-area-inset-right,0px));gap:12px}
-  .brand{left:max(16px,env(safe-area-inset-left,0px));font-size:11px;gap:10px}
+  .brand{left:max(16px,env(safe-area-inset-left,0px));font-size:11px;gap:9px;flex-direction:column;align-items:flex-start}
+  .brand .logo{height:16px}
+  .brand .sep{display:none}
+  .brand .event{gap:10px}
   .brand i{width:14px}
   .meta{right:max(16px,env(safe-area-inset-right,0px));gap:12px;font-size:11px}
   .meta #status{display:none}
@@ -186,7 +194,7 @@ nav.bottom button[aria-pressed="true"]{text-decoration:underline;text-underline-
   <div id="labels" aria-hidden="true"></div>
 
   <div class="chrome">
-    <div class="brand"><span>Global Field Kick Off</span><i></i></div>
+    <div class="brand"><img class="logo" src="assets/brand/equinix-logo.png" alt="Equinix" width="900" height="131"><span class="sep" aria-hidden="true"></span><span class="event"><span>Global Field Kick Off</span><i></i></span></div>
     <div class="meta"><span id="mode" class="chip">Guided display</span><span id="queued" hidden></span><span id="status">Guided view</span><span><b id="count">0</b> commitments</span></div>
 
     <h1 id="title"><span>Our commitments.</span><span>Our collective future.</span></h1>

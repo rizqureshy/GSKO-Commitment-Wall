@@ -104,7 +104,7 @@ window.AC = window.AC || {};
       const grd = g.createLinearGradient(x, y, x + w, y + h); grd.addColorStop(0, '#232326'); grd.addColorStop(1, '#141416'); g.fillStyle = grd; g.fillRect(x, y, w, h);
       g.strokeStyle = 'rgba(236,230,218,.14)'; g.lineWidth = 1; g.strokeRect(x + 6.5*k, y + 6.5*k, w - 13*k, h - 13*k);
       g.fillStyle = '#D9D2C5'; g.font = '300 ' + Math.round(34*k) + 'px Outfit, "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ini, x + w/2, y + h/2 + 2*k);
-      g.fillStyle = '#C8102E'; g.fillRect(x + w/2 - 9*k, y + h/2 + 30*k, 18*k, 1.5*k);
+      g.fillStyle = '#ED1C24'; g.fillRect(x + w/2 - 9*k, y + h/2 + 30*k, 18*k, 1.5*k);
       g.restore();
     }
     function drawInitials(cell, name){ drawInitialsAt(ig, (cell % ICOLS)*ICW, Math.floor(cell/ICOLS)*ICH, ICW, ICH, name); initTex.needsUpdate = true; }

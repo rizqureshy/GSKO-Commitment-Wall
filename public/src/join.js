@@ -64,14 +64,58 @@
   $('#b-choose').addEventListener('click', () => el.library.click());
   el.remove.addEventListener('click', () => { shot = null; kept = null; paint(); });
   el.zoom.addEventListener('input', () => { if (shot){ shot.z = Number(el.zoom.value) || 1; paint(); } });
-  el.frame.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); el.camera.click(); } });
+  el.frame.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openCamera(); } });
   /* A tap opens the camera; a drag moves the photo inside the frame. */
   let drag = null;
   el.frame.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: false }; if (shot) el.frame.setPointerCapture(e.pointerId); });
   el.frame.addEventListener('pointermove', e => { if (!drag || !shot) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 5) return; drag.moved = true; const r = sourceRect(), k = r.w/el.frame.clientWidth; shot.cx -= dx*k; shot.cy -= dy*k; drag.x = e.clientX; drag.y = e.clientY; paint(); });
-  el.frame.addEventListener('pointerup', () => { const d = drag; drag = null; if (d && !d.moved) el.camera.click(); });
+  el.frame.addEventListener('pointerup', () => { const d = drag; drag = null; if (d && !d.moved) openCamera(); });
   el.frame.addEventListener('pointercancel', () => { drag = null; });
+
+  /* ---------- the camera ----------
+     Tapping the frame opens a live view from the phone's or laptop's own camera, in the page, with a button to take
+     the photo. If the camera cannot be opened here (blocked, missing, or a browser that will not allow it), the sheet
+     says so and offers the device's camera app or a photo from the library instead. */
+  const cam = { box: $('#cam'), video: $('#cam-video'), msg: $('#cam-msg'), shoot: $('#cam-shoot'), flip: $('#cam-flip'), alt: $('#cam-alt') };
+  let stream = null, facing = 'user', camTurn = 0;
+  const stopStream = () => { if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; } cam.video.srcObject = null; };
+  function camFail(text){ stopStream(); cam.msg.textContent = text; cam.msg.hidden = false; cam.shoot.disabled = true; cam.flip.hidden = true; cam.alt.hidden = false; }
+  async function startStream(){
+    const my = ++camTurn; stopStream(); cam.msg.hidden = true; cam.alt.hidden = true; cam.shoot.disabled = true;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return camFail('This browser cannot open the camera here. Use one of the options below.');
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 960 } } });
+      if (my !== camTurn || cam.box.hidden){ s.getTracks().forEach(t => t.stop()); return; }
+      stream = s; cam.video.srcObject = s;
+      const track = s.getVideoTracks()[0], set = (track && track.getSettings && track.getSettings()) || {};
+      cam.video.classList.toggle('mirror', set.facingMode !== 'environment');          // a front camera shows you as a mirror does
+      await cam.video.play().catch(() => {});
+      cam.shoot.disabled = false; cam.shoot.focus();
+      try { const all = await navigator.mediaDevices.enumerateDevices(); cam.flip.hidden = all.filter(d => d.kind === 'videoinput').length < 2; } catch (e){}
+    } catch (e){
+      if (my !== camTurn) return;
+      const n = e && e.name;
+      camFail(n === 'NotAllowedError' || n === 'SecurityError' ? 'The camera is blocked for this page. Allow it in your browser and try again, or use one of the options below.'
+        : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'No camera was found on this device. Use one of the options below.' : 'The camera could not be opened here. Use one of the options below.');
+    }
+  }
+  function openCamera(){ problem(''); cam.box.hidden = false; document.body.style.overflow = 'hidden'; startStream(); }
+  function closeCamera(){ camTurn++; stopStream(); cam.box.hidden = true; document.body.style.overflow = ''; }
+  cam.shoot.addEventListener('click', () => {
+    const v = cam.video, w = v.videoWidth, h = v.videoHeight; if (!w || !h) return;
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    if (v.classList.contains('mirror')){ g.translate(w, 0); g.scale(-1, 1); }           // keep the photo as the person saw it
+    g.drawImage(v, 0, 0, w, h);
+    shot = { img: c, iw: w, ih: h, cx: w/2, cy: h/2, z: 1 }; kept = null; el.zoom.value = 1; closeCamera(); paint(); el.frame.focus();
+  });
+  cam.flip.addEventListener('click', () => { facing = facing === 'user' ? 'environment' : 'user'; startStream(); });
+  $('#cam-cancel').addEventListener('click', () => { closeCamera(); el.frame.focus(); });
+  $('#cam-app').addEventListener('click', () => { closeCamera(); el.camera.click(); });
+  $('#cam-file').addEventListener('click', () => { closeCamera(); el.library.click(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !cam.box.hidden){ closeCamera(); el.frame.focus(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !cam.box.hidden) closeCamera(); });
+  addEventListener('pagehide', stopStream);
 
   /* ---------- sending ---------- */
   let mine = null;          // my entry, as the server has it

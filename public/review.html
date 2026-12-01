@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/brand/equinix-mark.png">
+<link rel="apple-touch-icon" href="/assets/brand/equinix-touch.png">
 <title>Review · Global Field Kick Off</title>
 <link rel="stylesheet" href="assets/fonts/outfit.css">
 <style>
 /* The review page: a working list for the organiser. Dense, plain, the same palette as the wall. */
 :root{
   --bg:#0A0A0B; --graphite:#161618; --raised:#1D1D20; --line:rgba(236,230,218,.14); --ivory:#ECE6DA; --silver:#B8B2A8;
-  --quiet:rgba(236,230,218,.55); --crimson:#C8102E; --warn:#E8A08C; --good:#A9C7A2;
+  --quiet:rgba(236,230,218,.55); --crimson:#ED1C24; --warn:#E8A08C; --good:#A9C7A2;
   --sans:"Outfit","Helvetica Neue",Helvetica,Arial,sans-serif; color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -18,7 +20,9 @@ html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ivory);font-family:var(--sans);font-weight:300;font-size:16px;line-height:1.45}
 [hidden]{display:none!important}
 main{max-width:1080px;margin:0 auto;padding:28px 20px 80px}
-.brand{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--silver)}
+.brand{display:flex;flex-direction:column;align-items:flex-start;gap:11px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--silver)}
+.brand .logo{height:19px;width:auto;display:block}
+.brand .event{display:flex;align-items:center;gap:12px}
 .brand i{width:18px;height:1px;background:var(--crimson)}
 h1{margin:22px 0 4px;font-weight:200;font-size:clamp(30px,5vw,44px);line-height:1.05;letter-spacing:-.015em}
 h2{margin:0 0 6px;font-weight:400;font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--silver)}
@@ -82,7 +86,7 @@ a{color:var(--ivory);text-underline-offset:4px}
 </head>
 <body>
 <main>
-  <div class="brand"><span>Global Field Kick Off</span><i></i></div>
+  <div class="brand"><img class="logo" src="assets/brand/equinix-logo.png" alt="Equinix" width="900" height="131"><span class="event"><span>Global Field Kick Off</span><i></i></span></div>
   <h1>Review</h1>
 
   <div id="closed" hidden><p class="lede" id="closed-why"></p><p style="margin-top:18px"><a href="/join">Back to my commitment</a> · <a href="/signin?out=1">Sign out</a></p></div>

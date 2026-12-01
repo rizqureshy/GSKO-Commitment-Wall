@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/brand/equinix-mark.png">
+<link rel="apple-touch-icon" href="/assets/brand/equinix-touch.png">
 <title>Make your commitment · Global Field Kick Off</title>
 <link rel="stylesheet" href="assets/fonts/outfit.css">
 <link rel="stylesheet" href="assets/aurora.css">
@@ -11,7 +13,7 @@
 /* The entry page. Made for a phone held in one hand: one column, large targets, the same dark room as the wall. */
 :root{
   --bg:#0A0A0B; --graphite:#161618; --line:rgba(236,230,218,.16); --ivory:#ECE6DA; --silver:#B8B2A8;
-  --quiet:rgba(236,230,218,.55); --crimson:#C8102E; --warn:#E8A08C;
+  --quiet:rgba(236,230,218,.55); --crimson:#ED1C24; --warn:#E8A08C;
   --sans:"Outfit","Helvetica Neue",Helvetica,Arial,sans-serif; color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -21,7 +23,9 @@ body{margin:0;min-height:100dvh;background:
   color:var(--ivory);font-family:var(--sans);font-weight:300;font-size:17px;line-height:1.45}
 [hidden]{display:none!important}
 main{max-width:520px;margin:0 auto;padding:max(22px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) max(36px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
-.brand{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--silver)}
+.brand{display:flex;flex-direction:column;align-items:flex-start;gap:11px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--silver)}
+.brand .logo{height:19px;width:auto;display:block}
+.brand .event{display:flex;align-items:center;gap:12px}
 .brand i{width:18px;height:1px;background:var(--crimson)}
 h1{margin:26px 0 6px;font-weight:200;font-size:clamp(32px,9vw,44px);line-height:1.04;letter-spacing:-.015em;text-wrap:balance}
 .lede{margin:0 0 26px;color:var(--silver)}
@@ -58,6 +62,21 @@ input[type=range]{width:100%;accent-color:var(--ivory);margin:0;height:28px}
 .account a{color:var(--silver);text-underline-offset:4px}
 .account span{overflow-wrap:anywhere}
 
+/* the camera sheet */
+.cam{position:fixed;inset:0;z-index:20;background:rgba(6,6,7,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  padding:max(18px,env(safe-area-inset-top,0px)) 18px max(22px,env(safe-area-inset-bottom,0px))}
+.cam-view{position:relative;width:min(86vw,420px,calc((100dvh - 220px)*.8));aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:var(--graphite);border:1px solid var(--line)}
+.cam-view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.05)}
+.cam-view video.mirror{transform:scaleX(-1)}
+.cam-msg{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:22px;color:var(--silver);font-size:15px;line-height:1.4}
+.cam-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;width:min(86vw,420px)}
+.cam-bar #cam-cancel{justify-self:start}
+.cam-bar #cam-flip{justify-self:end}
+.shutter{width:72px;height:72px;border-radius:50%;border:2px solid var(--ivory);padding:5px;background:transparent}
+.shutter::before{content:"";display:block;width:100%;height:100%;border-radius:50%;background:var(--ivory)}
+.shutter[disabled]{opacity:.3;cursor:default}
+.cam-alt{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px}
+
 .consent{margin:0;font-size:13px;color:var(--quiet)}
 .go{width:100%;min-height:56px;background:var(--ivory);color:#0A0A0B;font-weight:400;font-size:17px;letter-spacing:.04em;border-radius:2px}
 .go[disabled]{opacity:.5;cursor:default}
@@ -81,7 +100,7 @@ input[type=range]{width:100%;accent-color:var(--ivory);margin:0;height:28px}
 </head>
 <body>
 <main>
-  <div class="brand"><span>Global Field Kick Off</span><i></i></div>
+  <div class="brand"><img class="logo" src="assets/brand/equinix-logo.png" alt="Equinix" width="900" height="131"><span class="event"><span>Global Field Kick Off</span><i></i></span></div>
 
   <section id="s-form" hidden>
     <h1>Make your commitment.</h1>
@@ -95,7 +114,7 @@ input[type=range]{width:100%;accent-color:var(--ivory);margin:0;height:28px}
             <span class="hint"><b>+</b>Take a photo</span>
           </div>
           <div class="side">
-            <p id="p-help">Tap the frame to take a photo. It is shown in black and white.</p>
+            <p id="p-help">Tap the frame to take a photo with your camera. It is shown in black and white.</p>
             <div id="adjust" hidden>
               <label for="zoom">Zoom · drag the photo to move it</label>
               <input id="zoom" type="range" min="1" max="3" step="0.01" value="1">
@@ -145,6 +164,20 @@ input[type=range]{width:100%;accent-color:var(--ivory);margin:0;height:28px}
     <p class="lede" id="offline-why">The wall could not be reached. Please check your signal and try again.</p>
     <button type="button" class="link" id="b-retry">Try again</button>
   </section>
+  <!-- the camera: a live view from the phone or laptop camera, opened by tapping the photo frame -->
+  <div class="cam" id="cam" hidden role="dialog" aria-modal="true" aria-label="Take your photo">
+    <div class="cam-view"><video id="cam-video" playsinline autoplay muted></video><p class="cam-msg" id="cam-msg" hidden></p></div>
+    <div class="cam-bar">
+      <button type="button" class="link" id="cam-cancel">Cancel</button>
+      <button type="button" class="shutter" id="cam-shoot" aria-label="Take the photo" disabled></button>
+      <button type="button" class="link" id="cam-flip" hidden>Switch camera</button>
+    </div>
+    <div class="cam-alt" id="cam-alt" hidden>
+      <button type="button" class="link" id="cam-app">Use the camera app</button>
+      <button type="button" class="link" id="cam-file">Choose a photo</button>
+    </div>
+  </div>
+
   <p class="account" id="account" hidden><span>Signed in as <span id="who"></span></span><a id="a-wall" href="/wall" hidden>See the wall</a><a id="a-review" href="/review" hidden>Review</a><a href="/signin?out=1">Sign out</a></p>
 </main>
 <script src="src/config.js"></script>

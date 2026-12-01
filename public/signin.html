@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/brand/equinix-mark.png">
+<link rel="apple-touch-icon" href="/assets/brand/equinix-touch.png">
 <title>Sign in · Global Field Kick Off</title>
 <link rel="stylesheet" href="/assets/fonts/outfit.css">
 <link rel="stylesheet" href="/assets/aurora.css">
@@ -11,7 +13,7 @@
 /* The sign-in page: an email address, a code sent to it, nothing else. The same dark room as the wall. */
 :root{
   --bg:#0A0A0B; --graphite:#161618; --line:rgba(236,230,218,.16); --ivory:#ECE6DA; --silver:#B8B2A8;
-  --quiet:rgba(236,230,218,.55); --crimson:#C8102E; --warn:#E8A08C;
+  --quiet:rgba(236,230,218,.55); --crimson:#ED1C24; --warn:#E8A08C;
   --sans:"Outfit","Helvetica Neue",Helvetica,Arial,sans-serif; color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -20,7 +22,9 @@ body{margin:0;min-height:100dvh;background:radial-gradient(120% 50% at 20% 0%, r
   color:var(--ivory);font-family:var(--sans);font-weight:300;font-size:17px;line-height:1.45}
 [hidden]{display:none!important}
 main{max-width:520px;margin:0 auto;padding:max(22px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) max(36px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
-.brand{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--silver)}
+.brand{display:flex;flex-direction:column;align-items:flex-start;gap:11px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--silver)}
+.brand .logo{height:19px;width:auto;display:block}
+.brand .event{display:flex;align-items:center;gap:12px}
 .brand i{width:18px;height:1px;background:var(--crimson)}
 h1{margin:26px 0 6px;font-weight:200;font-size:clamp(32px,9vw,44px);line-height:1.04;letter-spacing:-.015em;text-wrap:balance}
 .lede{margin:0 0 26px;color:var(--silver)}
@@ -47,7 +51,7 @@ input[type=text]{width:100%;background:transparent;border:0;border-bottom:1px so
 </head>
 <body>
 <main>
-  <div class="brand"><span>Global Field Kick Off</span><i></i></div>
+  <div class="brand"><img class="logo" src="/assets/brand/equinix-logo.png" alt="Equinix" width="900" height="131"><span class="event"><span>Global Field Kick Off</span><i></i></span></div>
 
   <section id="s-wait"><h1>One moment.</h1></section>
 
