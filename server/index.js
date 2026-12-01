@@ -31,6 +31,7 @@ app.use(ownPagesOnly);
 app.get('/healthz', (req, res) => res.type('text/plain').send('ok\n'));
 app.get('/api/auth/config', (req, res) => res.set('cache-control', 'no-store').json(auth.clientConfig()));
 auth.devRoutes(app);
+app.post('/api/auth/signout', (req, res) => { auth.forget(res); res.set('cache-control', 'no-store').json({ ok: true }); });
 /* Before a code is sent, the sign-in page asks whether an address may take part, so nobody else is emailed. */
 const checks = new Map();
 app.post('/api/auth/check', (req, res) => {

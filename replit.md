@@ -32,6 +32,10 @@ Use **Replit-managed Clerk Auth**. Requirements, all of them:
   form whatever Clerk's password and social settings are; those settings should still be switched off.
 - For testing in development, Clerk accepts any address containing `+clerk_test` with the code `424242` and sends no email.
 - The server decides who is allowed; Clerk only proves the email address.
+- Clerk's own session token lasts about a minute unless Clerk's script is running on the page, and only the sign-in
+  page runs it. So once Clerk has vouched for someone, `server/auth.js` gives them this app's own signed cookie, good
+  for a week, and recognises them by that. Do not remove it: without it, anyone who takes more than a minute to fill
+  in the form is refused when they press the button, and the wall signs itself out every minute.
 
 Only two files may know about Clerk:
 

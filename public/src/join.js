@@ -10,6 +10,8 @@
   const API = '/api/';
   const PHOTO = { w: 560, h: 700, q: 0.82 }, THUMB = { w: 128, h: 160, q: 0.8 }, ASPECT = 0.8;
   const toSignIn = () => { location.href = '/signin?next=' + encodeURIComponent('/join'); };
+  const draft = { save(v){ try { sessionStorage.setItem('gfko-draft', JSON.stringify(v)); } catch (e){} }, clear(){ try { sessionStorage.removeItem('gfko-draft'); } catch (e){} },
+    take(){ try { const v = JSON.parse(sessionStorage.getItem('gfko-draft') || 'null'); return v && typeof v === 'object' ? v : null; } catch (e){ return null; } } };
   const sections = ['#s-form', '#s-done', '#s-closed', '#s-offline'];
   const show = id => sections.forEach(s => { $(s).hidden = s !== id; });
   const el = { form: $('#form'), name: $('#name'), vertical: $('#vertical'), text: $('#commitment'), count: $('#count'), error: $('#error'), go: $('#go'),
@@ -90,8 +92,9 @@
     try {
       const r = await fetch(API + 'entry', { method: 'POST', headers: { 'content-type': 'application/json', 'x-gfko': '1' }, body: JSON.stringify(body) });
       const out = await r.json().catch(() => ({}));
-      if (r.status === 401 || out.denied) return toSignIn();
+      if (r.status === 401 || out.denied){ draft.save({ name, vertical, commitment }); return toSignIn(); }   // keep the words while they sign in again
       if (!r.ok) throw new Error(out.error || 'That did not go through. Please try again.');
+      draft.clear();
       mine = { id: out.id, name, vertical, commitment, thumb: thumbUrl }; done(true);
     } catch (err){ problem(err instanceof TypeError ? 'No connection. Please check your signal and try again.' : err.message); }
     finally { el.go.disabled = false; el.go.textContent = mine ? 'Save my changes' : 'Add me to the wall'; }
@@ -119,6 +122,8 @@
     $('#a-wall').hidden = !me.wall; $('#a-review').hidden = !me.organiser;
     if (me.entry){ mine = { id: me.entry.id, name: me.entry.name, vertical: me.entry.vertical, commitment: me.entry.commitment, thumb: me.entry.thumb ? 'data:image/jpeg;base64,' + me.entry.thumb : '' }; return done(me.open); }
     if (!me.open) return show('#s-closed');
+    const kept0 = draft.take();
+    if (kept0){ el.name.value = kept0.name || ''; el.vertical.value = kept0.vertical || ''; el.text.value = kept0.commitment || ''; counter(); problem('You were signed out before this was saved. Your words are still here: add your photo again and press the button.'); }
     if (!el.name.value && me.suggestedName) el.name.value = me.suggestedName;
     paint(); show('#s-form');
   }

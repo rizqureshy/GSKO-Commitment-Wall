@@ -4,6 +4,11 @@
        { id, email, verified }   or   null when nobody is signed in.
    Which addresses are allowed in, and who is an organiser, is decided in access.js, not here.
 
+   Clerk proves the address once, at sign-in.  Its own session token lasts only a minute unless Clerk's script is
+   running on the page, and only the sign-in page runs it.  So the first time Clerk vouches for someone, this app
+   gives them its own signed cookie, good for a week, and from then on recognises them by that.  Without it, a
+   person who took more than a minute over the form would be refused when they pressed the button.
+
    Three modes, chosen from the environment:
      clerk  CLERK_SECRET_KEY is set (Replit's Clerk Auth).  People sign in with a code sent to their email.
      dev    AUTH_MODE=dev, and only outside a published Replit app.  Type any address, no code.  For local testing.
@@ -69,6 +74,29 @@ function cookie(req, name){
   return '';
 }
 
+/* ---------- this app's own session: who Clerk said you are, signed, for a week ---------- */
+const SESSION_COOKIE = 'gfko_session', SESSION_DAYS = 7;
+const sessionKey = crypto.createHmac('sha256', process.env.SESSION_SECRET || process.env.CLERK_SECRET_KEY || devSecret).update('gfko-session-v1').digest();
+const mac = body => crypto.createHmac('sha256', sessionKey).update(body).digest('base64url');
+function seal(user){
+  const body = Buffer.from(JSON.stringify({ id: user.id, email: user.email, verified: !!user.verified, exp: Date.now() + SESSION_DAYS*86400000 }), 'utf8').toString('base64url');
+  return body + '.' + mac(body);
+}
+function unseal(value){
+  const [body, given] = String(value || '').split('.');
+  if (!body || !given) return null;
+  const want = Buffer.from(mac(body)), got = Buffer.from(given);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+  try { const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); return p && p.id && p.email && p.exp > Date.now() ? { id: p.id, email: p.email, verified: !!p.verified } : null; } catch (e){ return null; }
+}
+function remember(req, user){
+  const res = req.res; if (!res || res.headersSent) return;
+  const secure = PUBLISHED || req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+  res.append('Set-Cookie', `${SESSION_COOKIE}=${seal(user)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS*86400}${secure ? '; Secure' : ''}`);
+}
+/* Signing out: forget this app's session.  The sign-in page signs out of Clerk as well. */
+export function forget(res){ res.append('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`); }
+
 /* Mount whatever the sign-in system needs.  Called before the body parsers, which Clerk's proxy requires. */
 export async function install(app){
   if (MODE === 'clerk'){
@@ -86,16 +114,19 @@ export async function install(app){
 
 export async function currentUser(req){
   if (MODE === 'clerk'){
+    const kept = unseal(cookie(req, SESSION_COOKIE));          // already vouched for: no need to ask Clerk again
+    if (kept) return kept;
     const { userId } = clerk.getAuth(req) || {};
     if (!userId) return null;
     const hit = seen.get(userId);
-    if (hit && Date.now() - hit.at < SEEN_FOR) return hit.user;
+    if (hit && Date.now() - hit.at < SEEN_FOR){ remember(req, hit.user); return hit.user; }
     const u = await clerk.clerkClient.users.getUser(userId);
     const primary = (u.emailAddresses || []).find(e => e.id === u.primaryEmailAddressId) || (u.emailAddresses || [])[0];
     if (!primary) return null;
     const user = { id: userId, email: String(primary.emailAddress).trim().toLowerCase(), verified: !!(primary.verification && primary.verification.status === 'verified') };
     if (seen.size >= SEEN_MAX) seen.clear();
     seen.set(userId, { user, at: Date.now() });
+    remember(req, user);
     return user;
   }
   if (MODE === 'dev'){

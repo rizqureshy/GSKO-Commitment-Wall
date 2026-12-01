@@ -142,8 +142,8 @@ input[type=text]{width:100%;background:transparent;border:0;border-bottom:1px so
     await C.load({ proxyUrl: proxy || undefined, ui: { ClerkUI: window.__internal_ClerkUICtor },
       appearance: { variables: { colorPrimary: '#ECE6DA', colorBackground: '#161618', colorText: '#ECE6DA', colorTextSecondary: '#B8B2A8', colorInputBackground: '#0A0A0B', colorInputText: '#ECE6DA',
         colorTextOnPrimaryBackground: '#0A0A0B', colorDanger: '#E8A08C', borderRadius: '2px', fontFamily: '"Outfit","Helvetica Neue",Helvetica,Arial,sans-serif' } } });
-    if (signingOut){ await C.signOut(); history.replaceState(null, '', '/signin'); }
-    else if (C.user && await settle()) return;
+    if (signingOut){ await fetch('/api/auth/signout', { method: 'POST', headers: { 'content-type': 'application/json', 'x-gfko': '1' }, body: '{}' }).catch(() => {}); await C.signOut(); history.replaceState(null, '', '/signin'); }
+    else if (await settle()) return;                    // already signed in here: carry on, whether or not Clerk still has a session
 
     const fEmail = $('#f-email'), fCode = $('#f-code'), work = $('#work'), code = $('#code'), again = $('#b-again');
     let email = '', flow = '', busy = false, cool = 0;
