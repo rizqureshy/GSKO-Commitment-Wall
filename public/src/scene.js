@@ -9,8 +9,9 @@ window.AC = window.AC || {};
 
   const VERT = `
     attribute vec4 aRect; attribute float aAtlas; attribute float aFlip; attribute vec2 aTone; attribute vec4 aState;
-    varying vec2 vUv; varying vec4 vRect; varying float vAtlas; varying vec2 vTone; varying vec4 vState; varying float vZ;
+    varying vec2 vUv; varying vec4 vRect; varying float vAtlas; varying vec2 vTone; varying vec4 vState; varying float vZ; varying float vShape;
     void main(){
+      vShape = length(instanceMatrix[0].xyz)/max(length(instanceMatrix[1].xyz), 0.00001);     // width over height of this print
       vUv = vec2(aFlip > 0.5 ? 1.0 - uv.x : uv.x, uv.y); vRect = aRect; vAtlas = aAtlas; vTone = aTone; vState = aState;
       vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
       vZ = -mv.z; gl_Position = projectionMatrix * mv;
@@ -18,7 +19,8 @@ window.AC = window.AC || {};
   const FRAG = `
     precision highp float;
     uniform sampler2D uPhotos; uniform sampler2D uInitials; uniform sampler2D uA0; uniform sampler2D uA1; uniform sampler2D uA2; uniform sampler2D uS0; uniform sampler2D uS1; uniform float uPhotoOK; uniform float uDim; uniform float uFogNear; uniform float uFogFar; uniform vec3 uFog; uniform float uTime;
-    varying vec2 vUv; varying vec4 vRect; varying float vAtlas; varying vec2 vTone; varying vec4 vState; varying float vZ;
+    varying vec2 vUv; varying vec4 vRect; varying float vAtlas; varying vec2 vTone; varying vec4 vState; varying float vZ; varying float vShape;
+    uniform float uCut;
     // vAtlas: 0 sample pool, 1 initials, 2-4 atlases of real prints, 6-7 the full-size photo on the stage; +10 = leave the colour alone
     vec3 texelOf(vec2 uv, float usePhoto){
       float a = mod(vAtlas + 0.5, 10.0) - 0.5;
@@ -39,6 +41,10 @@ window.AC = window.AC || {};
     void main(){
       float alpha = vState.z; float vis = vState.w; float light = vState.y;
       if (alpha*vis < 0.03) discard;
+      // softly rounded corners, like a fine print: the distance to the rounded outline, in units of the print's height
+      vec2 hp = (vUv - 0.5)*vec2(vShape, 1.0); float sd = length(max(abs(hp) - (vec2(vShape, 1.0)*0.5 - 0.05), 0.0)) - 0.05;
+      float aa = max(fwidth(sd), 0.0004); float cover = 1.0 - smoothstep(-aa, aa, sd);
+      if (cover < uCut) discard;
       float usePhoto = (vAtlas < 0.5 && uPhotoOK > 0.5) ? 1.0 : 0.0;
       float keep = clamp(vState.x, 0.0, 1.0);
       // the nearest prints fall out of focus, like the foreground of a photograph; a featured print never does
@@ -50,7 +56,7 @@ window.AC = window.AC || {};
       // soft inner vignette, like a print under glass
       vec2 e = abs(vUv - 0.5)*2.0; float vig = 1.0 - 0.22*pow(max(e.x, e.y), 4.0); c *= vig;
       // hairline edge
-      float edge = step(0.988, max(e.x, e.y)); c = mix(c, vec3(0.78, 0.75, 0.70), edge*0.35*(1.0 - nearB));
+      float edge = smoothstep(-0.0075, -0.0045, sd); c = mix(c, vec3(0.78, 0.75, 0.70), edge*0.35*(1.0 - nearB));      // the hairline follows the corners
       c = mix(c, vec3(dot(c, vec3(0.3,0.59,0.11)))*0.72 + 0.06, nearB*0.55);
       // atmosphere
       float f = smoothstep(uFogNear, uFogFar, vZ);
@@ -67,7 +73,7 @@ window.AC = window.AC || {};
       c *= mix(0.3, 1.0, alpha);
       // dawn: prints come up out of the dark, horizon first
       c *= vis;
-      gl_FragColor = vec4(c, 1.0);
+      gl_FragColor = vec4(c, cover);          // with multisampling, the alpha smooths the rounded outline
     }`;
 
   function easeInOut(t){ return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2; }
@@ -76,8 +82,8 @@ window.AC = window.AC || {};
 
   function createScene(opts){
     const { stage, canvas, poolSize } = opts; const REAL = !!opts.real; const rm = typeof opts.reducedMotion === 'function' ? opts.reducedMotion : () => !!opts.reducedMotion;
-    const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    renderer.setClearColor(0x000000, 0);
+    const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer.setClearColor(0x0A0A0B, 1);
     renderer.outputEncoding = T.sRGBEncoding;
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(36, 16/9, 0.1, 200);
@@ -119,7 +125,9 @@ window.AC = window.AC || {};
     geo.setAttribute('aFlip', new T.InstancedBufferAttribute(aFlip, 1));
     geo.setAttribute('aTone', new T.InstancedBufferAttribute(aTone, 2));
     const stateAttr = new T.InstancedBufferAttribute(aState, 4).setUsage(T.DynamicDrawUsage); geo.setAttribute('aState', stateAttr);
-    const mat = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: {
+    const smooth = (() => { try { const gl = renderer.getContext(); return gl.getParameter(gl.SAMPLES) > 1; } catch (e){ return false; } })();
+    const mat = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, alphaToCoverage: smooth, extensions: { derivatives: true }, uniforms: {
+      uCut: { value: smooth ? 0.02 : 0.5 },
       uPhotos: { value: photoTex }, uInitials: { value: initTex }, uA0: { value: blankTex }, uA1: { value: blankTex }, uA2: { value: blankTex }, uS0: { value: stageTex[0] }, uS1: { value: stageTex[1] }, uPhotoOK: { value: 0 }, uDim: { value: 0 }, uFogNear: { value: 30 }, uFogFar: { value: 98 }, uFog: { value: new T.Color('#121214') }, uTime: { value: 0 } } });
     function atlasAt(k){
       while (atlases.length <= k && atlases.length < 3){ const canvas = document.createElement('canvas'); canvas.width = canvas.height = ASZ; const g = canvas.getContext('2d'); g.fillStyle = '#17171a'; g.fillRect(0, 0, ASZ, ASZ);
@@ -167,7 +175,7 @@ window.AC = window.AC || {};
       const limbU = { uCy: { value: H.center.y }, uCx: { value: H.center.x }, uR: { value: H.radius }, uDim: mat.uniforms.uDim, uRim: { value: 1 } };
       rimU = limbU.uRim;
       const body = new T.Mesh(new T.SphereGeometry(H.radius, 96, 64), new T.ShaderMaterial({ uniforms: limbU, vertexShader: limbVert,
-        fragmentShader: `precision highp float; uniform float uCy, uCx, uR, uDim, uRim; varying vec3 vN, vV, vW; void main(){ float f = 1.0 - max(dot(normalize(vN), normalize(vV)), 0.0); float top = smoothstep(uCy + uR*0.5, uCy + uR*0.99, vW.y); float west = smoothstep(uCx + uR*1.1, uCx - uR*0.3, vW.x)*0.75 + 0.25; float d = (1.0 - 0.75*uDim)*uRim; vec3 c = vec3(0.030, 0.030, 0.035) + vec3(0.02, 0.018, 0.015)*pow(f, 3.0)*top*d; c += vec3(0.98, 0.90, 0.74)*pow(f, 11.0)*1.7*top*west*d; gl_FragColor = vec4(c, 1.0); }` }));
+        fragmentShader: `precision highp float; uniform float uCy, uCx, uR, uDim, uRim; varying vec3 vN, vV, vW; void main(){ float f = 1.0 - max(dot(normalize(vN), normalize(vV)), 0.0); float top = smoothstep(uCy + uR*0.5, uCy + uR*0.99, vW.y); float west = smoothstep(uCx + uR*1.1, uCx - uR*0.3, vW.x)*0.75 + 0.25; float d = (1.0 - 0.75*uDim)*uRim; vec3 c = vec3(0.030, 0.030, 0.035) + vec3(0.02, 0.018, 0.015)*pow(f, 3.0)*top*d; c += vec3(0.98, 0.90, 0.74)*pow(f, 11.0)*1.7*top*west*d; c += vec3(0.10, 0.44, 0.42)*pow(f, 4.0)*0.075*top*d; gl_FragColor = vec4(c, 1.0); }` }));
       body.position.set(H.center.x, H.center.y, H.center.z); scene.add(body);
       const glow = new T.Mesh(new T.SphereGeometry(H.radius*1.04, 96, 64), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: limbU, vertexShader: limbVert,
         fragmentShader: `precision highp float; uniform float uCy, uCx, uR, uDim, uRim; varying vec3 vN, vV, vW; void main(){ float f = 1.0 - max(dot(normalize(vN), normalize(vV)), 0.0); float top = smoothstep(uCy + uR*0.45, uCy + uR*1.0, vW.y); float west = smoothstep(uCx + uR*1.1, uCx - uR*0.3, vW.x)*0.75 + 0.25; float a = (pow(f, 6.0)*0.12 + pow(f, 18.0)*0.7)*top*west*(1.0 - 0.75*uDim)*uRim; gl_FragColor = vec4(vec3(0.95, 0.86, 0.70)*a, a); }` }));
@@ -177,7 +185,7 @@ window.AC = window.AC || {};
       [[0.9, 0.6], [-1.3, -0.5]].forEach(([oy, oz], i) => { const pts = []; for (let k = 0; k <= 120; k++){ const t = 0.02 + 0.93*k/120; const s = AC.layout.spine(t); pts.push(new T.Vector3(s.x, s.y + oy*(1 + 1.8*t) + Math.sin(t*9 + i)*0.4*t, s.z + oz*(1 + 2*t))); } scene.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), flowMat)); });
     }
 
-    // aurora: slow curtains of colour in the sky behind everything. Faint on purpose: it fills the dark without
+    // the room and the aurora: the background, drawn behind everything. The aurora is slow curtains of colour in the sky. Faint on purpose: it fills the dark without
     // competing with the portraits or the words, dims further when someone is brought forward, and rises with the dawn.
     const auroraU = { uTime: { value: 0 }, uAspect: { value: 16/9 }, uLevel: { value: 1 }, uGain: { value: 1.6 }, uDim: mat.uniforms.uDim };
     {
@@ -209,12 +217,24 @@ window.AC = window.AC || {};
             col *= uGain*(1.0 - smoothstep(0.84, 1.03, vUv.y));
             col = col/(1.0 + 1.0*col);                                                                      // no hot spots: the brightest parts are held back
             col *= uLevel*(1.0 - 0.65*uDim);
-            // additive over a see-through canvas: add exactly col, and enough alpha with it that the page behind does not wash it out
-            float a = sqrt(max(col.r, max(col.g, col.b)));
-            gl_FragColor = vec4(col/max(a, 0.0001), a);
+            // the room itself: a faint warm lift at upper left and a graphite one at lower right, as the page always had
+            vec3 room = vec3(0.47, 0.43, 0.376)*0.08*max(0.0, 1.0 - length((vUv - vec2(0.18, 0.82))/vec2(0.9, 0.6))/0.6)
+                      + vec3(0.20, 0.185, 0.17)*0.30*max(0.0, 1.0 - length((vUv - vec2(0.85, 0.10))/vec2(0.7, 0.5))/0.6);
+            gl_FragColor = vec4(room + col, 1.0);
           }` }));
       aurora.frustumCulled = false; aurora.renderOrder = -10; scene.add(aurora);
     }
+
+    // a soft halo behind whoever has been brought forward, in the aurora's colours, as if lit by the sky
+    const haloU = { uK: { value: 0 }, uTime: auroraU.uTime };
+    const halo = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: haloU,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }`,
+      fragmentShader: `precision highp float; uniform float uK, uTime; varying vec2 vUv;
+        void main(){ vec2 p = (vUv - 0.5)*2.0; float r = length(p*vec2(1.12, 1.0)); float g = pow(max(0.0, 1.0 - r), 2.4);
+          float hue = 0.5 + 0.5*sin(uTime*0.03);
+          vec3 c = mix(mix(vec3(0.16, 0.80, 0.58), vec3(0.14, 0.60, 0.84), hue), vec3(0.46, 0.36, 0.92), smoothstep(-0.2, 0.9, p.y)*0.75);
+          gl_FragColor = vec4(c, g*0.62*uK); }` }));
+    halo.visible = false; halo.renderOrder = -5; scene.add(halo);
 
     // connection arcs (shared intention)
     const arcMat = new T.LineBasicMaterial({ color: 0xC9BFAE, transparent: true, opacity: 0 });
@@ -371,6 +391,7 @@ window.AC = window.AC || {};
       const sx = narrowV ? 0 : 0.40, sy = narrowV ? 0.30 : -0.03, sFrac = narrowV ? 0.34 : 0.62;
       stagePos.copy(camPos).addScaledVector(camF, SD).addScaledVector(camR, sx*SD*tanH*camera.aspect).addScaledVector(camUp, sy*SD*tanH);
       const stageSc = (2*SD*tanH*sFrac)/BASE;
+      let haloK = 0;
       const feats = []; if (partK > 0.01 && !lifted) for (const id of featuredIds){ const f = byId.get(id); if (f) feats.push(f); }
       for (let i = 0; i < n; i++){ const r = items[i]; const h = r.home;
         if (feats.length && r.hlT < 0.5){ for (const f of feats){ let ox = r.x - f.x, oy = r.y - f.y; const d = Math.hypot(ox, oy) || 0.001; const R = 2.4 + BASE*f.home.scale*focusScale(f)*1.15; if (d < R && Math.abs(r.z - f.z) < 9){ const push = (R - d)*partK; r.x += ox/d*push; r.y += oy/d*push; } } }
@@ -394,11 +415,13 @@ window.AC = window.AC || {};
         const hlK = r.hl*(1 - liftK);
         let sc = r.s*h.scale*(1 + hlK*(focusScale(r) - 1))*(1 + r.hover*0.06)*(0.12 + 0.88*r.alpha);
         dummy.position.set(r.x, r.y, r.z + r.zoff + hlK*0.6);
-        if (liftK > 0){ dummy.position.lerp(stagePos, liftK); sc = sc*(1 - liftK) + stageSc*liftK; }
+        if (liftK > 0){ dummy.position.lerp(stagePos, liftK); sc = sc*(1 - liftK) + stageSc*liftK;
+          if (liftK > haloK){ haloK = liftK; halo.position.copy(dummy.position).addScaledVector(camF, 0.5); halo.quaternion.copy(camera.quaternion); halo.scale.set(BASE*sc*2.0, BASE*sc*1.9, 1); } }
         dummy.quaternion.copy(camera.quaternion); dummy.scale.set(BASE*h.aspect*sc, BASE*sc, 1); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
         aState[i*4] = r.hl; aState[i*4 + 1] = light; aState[i*4 + 2] = r.alpha; aState[i*4 + 3] = vis;
       }
       mesh.instanceMatrix.needsUpdate = true; stateAttr.needsUpdate = true;
+      haloU.uK.value = haloK*haloK; halo.visible = haloK > 0.01;
       mat.uniforms.uFogFar.value = n > 600 ? 90 : 98; mat.uniforms.uFogNear.value = n > 600 ? 26 : 30;
       arcMat.opacity += (arcTarget - arcMat.opacity)*(1 - Math.pow(0.05, dt)); if (arcMat.opacity < 0.01 && arcs.children.length && arcTarget === 0) disposeArcs();
       arcs.visible = arcMat.opacity > 0.01;

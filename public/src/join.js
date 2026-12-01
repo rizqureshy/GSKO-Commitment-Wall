@@ -95,16 +95,16 @@
       if (r.status === 401 || out.denied){ draft.save({ name, vertical, commitment }); return toSignIn(); }   // keep the words while they sign in again
       if (!r.ok) throw new Error(out.error || 'That did not go through. Please try again.');
       draft.clear();
-      mine = { id: out.id, name, vertical, commitment, thumb: thumbUrl }; done(true);
+      mine = { id: out.id, name, vertical, commitment, thumb: thumbUrl }; done(true, true);
     } catch (err){ problem(err instanceof TypeError ? 'No connection. Please check your signal and try again.' : err.message); }
     finally { el.go.disabled = false; el.go.textContent = mine ? 'Save my changes' : 'Add me to the wall'; }
   });
 
   function initials(name){ const p = String(name || '').trim().split(/\s+/).filter(Boolean); return p.length ? ((Array.from(p[0])[0] || '') + (p.length > 1 ? Array.from(p[p.length - 1])[0] : '')).toUpperCase() : ''; }
-  function done(canChange){
+  function done(canChange, fresh){
     $('#d-text').textContent = mine.commitment; $('#d-name').textContent = mine.name; $('#d-vert').textContent = mine.vertical;
     const im = $('#d-photo'), ini = $('#d-ini');
-    if (mine.thumb){ im.src = mine.thumb; im.alt = 'Your photo'; im.hidden = false; ini.hidden = true; } else { im.hidden = true; ini.hidden = false; ini.textContent = initials(mine.name); }
+    if (mine.thumb){ im.classList.toggle('fresh', !!fresh); im.src = mine.thumb; im.alt = 'Your photo'; im.hidden = false; ini.hidden = true; } else { im.hidden = true; ini.hidden = false; ini.textContent = initials(mine.name); }
     $('#b-change').hidden = !canChange; show('#s-done'); scrollTo(0, 0);
   }
   $('#b-change').addEventListener('click', () => {

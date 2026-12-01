@@ -1,0 +1,12 @@
+/* A faint, slow aurora behind the entry and sign-in pages: the same sky as the wall, kept quieter.
+   One blurred layer that drifts; nothing here needs the graphics card to work hard. */
+body::before{content:"";position:fixed;z-index:0;pointer-events:none;top:-24vh;left:-34vw;right:-34vw;height:96vh;
+  background:
+    radial-gradient(46% 42% at 24% 42%, rgba(38,196,140,.24), rgba(38,196,140,0) 72%),
+    radial-gradient(44% 48% at 60% 30%, rgba(36,150,214,.21), rgba(36,150,214,0) 72%),
+    radial-gradient(36% 44% at 86% 54%, rgba(122,92,236,.19), rgba(122,92,236,0) 72%);
+  filter:blur(46px);opacity:.8;animation:page-aurora 46s ease-in-out infinite alternate;
+  -webkit-mask-image:linear-gradient(#000 30%, rgba(0,0,0,0) 94%);mask-image:linear-gradient(#000 30%, rgba(0,0,0,0) 94%)}
+@keyframes page-aurora{from{transform:translate3d(-5%,0,0) skewX(-7deg)}to{transform:translate3d(6%,4%,0) skewX(6deg)}}
+@media (prefers-reduced-motion:reduce){body::before{animation:none}}
+main{position:relative;z-index:1}
