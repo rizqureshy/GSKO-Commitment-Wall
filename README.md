@@ -22,8 +22,8 @@ in black and white; the stored photo is untouched.
 
 ## Settings
 
-In `public/src/config.js`: the list of **verticals** (currently a placeholder list), the character limits and the
-consent line on the entry page.
+In `public/src/config.js`: the list of **verticals** (Financial Services, High-Tech, Public Sector, Telco & Media), the
+character limits and the consent line on the entry page.
 
 In Replit Secrets:
 

@@ -4,15 +4,13 @@ window.AC = window.AC || {};
 AC.CONFIG = {
   event: 'Global Field Kick Off',
 
-  /* PLACEHOLDER LIST. Replace with the real verticals, in the order they should run along the stream.
+  /* The verticals, in the order they run along the stream.
      An entry whose vertical is not on this list still appears; it is added to the end. */
   verticals: [
     'Financial Services',
-    'Cloud & IT Services',
-    'Network',
-    'Content & Digital Media',
-    'Enterprise',
-    'Public Sector'
+    'High-Tech',
+    'Public Sector',
+    'Telco & Media'
   ],
 
   nameMax: 40,          // characters
