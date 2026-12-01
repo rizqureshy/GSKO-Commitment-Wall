@@ -30,6 +30,7 @@ window.AC = window.AC || {};
   function loadThumb(rec){ return new Promise(res => { const p = rec && rec.c.portrait; if (!REAL || !p || !p.thumb) return res(); const im = new Image(); im.onload = () => { if (rec.c.portrait === p) scene.setThumb(rec, im); res(); }; im.onerror = () => res(); im.src = p.thumb; }); }
   function loadAllThumbs(){ const recs = scene.items.slice(); let i = 0; const run = async () => { while (i < recs.length) await loadThumb(recs[i++]); }; return Promise.all(Array.from({ length: 32 }, run)); }
   const liveCount = () => scene.items.reduce((n, r) => n + (r.c.eligible ? 1 : 0), 0);
+  let ownId = null;            // the viewer's own entry on a real wall, once known
 
   adapter.list().forEach((c, i, arr) => scene.add(c, false, arr.length));
 
@@ -63,7 +64,7 @@ window.AC = window.AC || {};
       ui.title.classList.add('away');
       if (kind === 'overview'){ ui.title.classList.remove('away'); scene.glide(); return; }
       hideTheme(); scene.release();
-      if (kind === 'focus'){ const rec = scene.byId.get(data.id); if (!rec) return; if (!o || !o.manual) scene.saveViewpoint(); scene.focus(rec); showFocus(data, 'One promise'); }
+      if (kind === 'focus'){ const rec = scene.byId.get(data.id); if (!rec) return; if (!o || !o.manual) scene.saveViewpoint(); scene.focus(rec); showFocus(data, data.id === ownId ? 'Your commitment' : 'One promise'); }
       if (kind === 'theme'){ hideFocus(); const recs = [data.lead].concat(data.related).map(c => scene.byId.get(c.id)).filter(Boolean); if (!o || !o.manual) scene.saveViewpoint(); scene.group(recs); showTheme(data, recs); }
       if (kind === 'arrival'){ const recs = data.ids.map(id => scene.byId.get(id)).filter(Boolean); if (!recs.length) return; scene.saveViewpoint(); recs.forEach(introduce); scene.arrival(recs[0]); showArrival(recs, data.remaining); const rel = related(recs[0].c, 6).map(c => c.id); setTimeout(() => scene.pulse(rel), 900); }
     },
@@ -214,8 +215,20 @@ window.AC = window.AC || {};
   /* A real wall waits, behind the veil, until its photos are in (or fifteen seconds have passed). */
   if (REAL) scene.holdPhotos(true);
   const photosIn = REAL ? Promise.race([loadAllThumbs(), new Promise(res => setTimeout(res, 15000))]) : Promise.resolve();
-  photosIn.then(() => {
+  /* On a real wall, find the viewer's own print, so a person who opens the wall after making a commitment sees it. */
+  const mineIn = REAL ? fetch('/api/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(me => (me && me.entry && me.entry.id) || null).catch(() => null) : Promise.resolve(null);
+  Promise.all([photosIn, mineIn]).then(([, mineId]) => {
     scene.holdPhotos(false);
+    const own = mineId ? scene.byId.get(mineId) : null; if (own && MODE !== 'guided') ownId = mineId;     // never "Your commitment" on the big screen
+    const newest = scene.items.reduce((a, r) => (r.c.eligible && (!a || r.c.submittedAt > a.c.submittedAt)) ? r : a, null);
+    const opening = DAWN && scene.count && !reduced ? (MODE === 'guided' ? 7000 : 4000) : 0;
+    if (REAL && MODE !== 'guided'){
+      // Personal view: the stream waits where the viewer's own print (or the newest) is in front, and their own commitment comes forward.
+      scene.bring(own || newest, innerWidth < innerHeight*0.9 ? 0.6 : 0.72);      // a phone held upright shows only the middle of the stream
+      if (own) setTimeout(() => { if (seq.state === 'MANUAL_EXPLORE') select(own.c); }, opening + 900);
+    } else if (REAL && scene.count < 40){
+      scene.bring(newest, 0.6);            // a wall that is only starting: begin with someone in view, not an empty sky
+    }
     seq.start();
     if (DAWN && scene.count) runDawn(false); else if (MODE !== 'guided') seq.manual();
     setTimeout(() => { if (armed && !sound.on && !DISPLAY) note('Click anywhere, or press M, for music.'); }, (DAWN && !reduced ? (MODE === 'guided' ? 7000 : 4000) : 0) + 1200);

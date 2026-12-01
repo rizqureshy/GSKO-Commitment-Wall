@@ -391,6 +391,8 @@ window.AC = window.AC || {};
       /* Scrub the thread by hand: positive moves it forward (toward the viewer), negative back toward the horizon. */
       scrub(d){ if (streamTarget == null) streamTarget = streamPos; streamTarget = Math.max(streamPos - 0.2, Math.min(streamPos + 0.2, streamTarget + d)); },
       get streamPos(){ return streamPos; },
+      /* Set the stream so this print sits at position t along it (0 the horizon, 1 just past the viewer). */
+      bring(rec, t){ if (!rec) return; streamPos = (((t == null ? 0.72 : t) - rec.home.phase) % 1 + 1) % 1; streamTarget = null; },
       /* Focus lifts the chosen print out of the stream onto the stage; the stream keeps flowing behind it. */
       focus(rec){ if (lifted && lifted !== rec) lifted.liftT = 0; setFeatured([rec.c.id]); lifted = rec; rec.liftT = 1; dimTo(0.55); toStage(rec); },
       arrival(rec){ if (lifted && lifted !== rec) lifted.liftT = 0; setFeatured([rec.c.id]); lifted = rec; rec.liftT = 1; dimTo(0.5); toStage(rec); ripple.position.set(rec.x, rec.y, rec.z - 0.05); ripple.visible = true; rippleT = 0; },
