@@ -177,6 +177,45 @@ window.AC = window.AC || {};
       [[0.9, 0.6], [-1.3, -0.5]].forEach(([oy, oz], i) => { const pts = []; for (let k = 0; k <= 120; k++){ const t = 0.02 + 0.93*k/120; const s = AC.layout.spine(t); pts.push(new T.Vector3(s.x, s.y + oy*(1 + 1.8*t) + Math.sin(t*9 + i)*0.4*t, s.z + oz*(1 + 2*t))); } scene.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), flowMat)); });
     }
 
+    // aurora: slow curtains of colour in the sky behind everything. Faint on purpose: it fills the dark without
+    // competing with the portraits or the words, dims further when someone is brought forward, and rises with the dawn.
+    const auroraU = { uTime: { value: 0 }, uAspect: { value: 16/9 }, uLevel: { value: 1 }, uGain: { value: 1.6 }, uDim: mat.uniforms.uDim };
+    {
+      const aurora = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: auroraU,
+        // drawn at the far plane in screen space, so everything in the scene sits in front of it
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }`,
+        fragmentShader: `precision highp float;
+          uniform float uTime, uAspect, uLevel, uGain, uDim; varying vec2 vUv;
+          float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+          float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+          float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 3; i++){ s += a*noise(p); p = p*2.03 + 11.7; a *= 0.5; } return s; }
+          void main(){
+            float x = vUv.x*uAspect, t = uTime; vec3 col = vec3(0.0);
+            for (int i = 0; i < 3; i++){
+              float fi = float(i);
+              // the lower edge of one curtain: slow waves across the sky, never a straight line
+              float edge = 0.60 + 0.115*fi + 0.085*sin(x*1.15 + t*0.040 + fi*2.3) + 0.045*sin(x*2.9 - t*0.031 + fi*1.1)
+                         + 0.22*(fbm(vec2(x*1.3 + fi*3.1 + t*0.015, fi*1.7 + t*0.020)) - 0.44);
+              float d = vUv.y - edge;
+              float body = smoothstep(-0.045, 0.03, d)*exp(-max(d, 0.0)*(6.5 - fi));                        // a soft lower edge, a long tail upward
+              float rays = fbm(vec2((x + d*0.18)*24.0 + fi*5.0 + t*0.05, d*0.9 - t*0.03));                  // the upright grain of a curtain, leaning a little
+              float reach = smoothstep(0.30, 0.62, fbm(vec2(x*0.95 - t*0.012 + fi*4.0, fi*2.0 + t*0.010))); // curtains come and go along their length
+              float hue = 0.5 + 0.5*sin(t*0.03 + fi*1.9 + x*0.55);                                          // the colour drifts
+              vec3 low = mix(vec3(0.16, 0.86, 0.56), vec3(0.14, 0.62, 0.84), hue);                          // green to teal at the bright edge
+              vec3 high = mix(vec3(0.46, 0.34, 0.95), vec3(0.80, 0.30, 0.62), hue*0.6);                     // violet to rose in the tail
+              low = mix(low, high, 0.22*fi);                                                                // the upper curtains lean violet
+              col += mix(low, high, clamp(d*3.4, 0.0, 1.0))*body*(0.30 + 1.25*rays*rays)*(0.12 + 0.88*reach)*(0.95 - 0.2*fi);
+            }
+            col *= uGain*(1.0 - smoothstep(0.84, 1.03, vUv.y));
+            col = col/(1.0 + 1.0*col);                                                                      // no hot spots: the brightest parts are held back
+            col *= uLevel*(1.0 - 0.65*uDim);
+            // additive over a see-through canvas: add exactly col, and enough alpha with it that the page behind does not wash it out
+            float a = sqrt(max(col.r, max(col.g, col.b)));
+            gl_FragColor = vec4(col/max(a, 0.0001), a);
+          }` }));
+      aurora.frustumCulled = false; aurora.renderOrder = -10; scene.add(aurora);
+    }
+
     // connection arcs (shared intention)
     const arcMat = new T.LineBasicMaterial({ color: 0xC9BFAE, transparent: true, opacity: 0 });
     const arcs = new T.Group(); scene.add(arcs);
@@ -317,6 +356,7 @@ window.AC = window.AC || {};
       else if (!quiet && !closing && !featuredIds.size && now - lastPulse > 52000){ lastPulse = now; pulseOn = true; pulseP = -0.2; }
       const flare = pulseOn ? Math.max(0, 1 - (pulseP + 0.2)/0.3) : 0;
       if (rimU) rimU.value = rim*(1 + 0.6*flare);
+      auroraU.uTime.value = quiet ? 60 : (t % 20000); auroraU.uLevel.value = rim; auroraU.uAspect.value = camera.aspect;
       let closeP = -1, closeHold = 0;
       if (closing){ const k = (now - closing.t0)/1000; closeP = -0.1 + 1.25*clamp(k/9, 0, 1); closeHold = ss(9, 11, k)*0.3; }
       partK += (((featuredIds.size && dim > 0.1) ? 1 : 0) - partK)*(1 - Math.pow(0.02, dt));
@@ -381,6 +421,8 @@ window.AC = window.AC || {};
       /* While many photos are arriving at once, hold the upload and send each sheet to the graphics card once. */
       holdPhotos(v){ atlasHold = !!v; },
       get capacity(){ return MAXN; },
+      /* Strength of the aurora: 0 turns it off. */
+      aurora(v){ auroraU.uGain.value = Math.max(0, Number(v) || 0); },
       glide(dur){ startGlide(dur); dimTo(0); },
       hold(){ holdCamera(); },
       get gliding(){ return glideOn; },
