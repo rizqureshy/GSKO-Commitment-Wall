@@ -4,15 +4,14 @@
    looped through Web Audio, and failing both, a built-in ambient bed synthesised in the browser so the Sound
    control always does something. The bed is a stand-in, not the score.
 
-   Browsers will not start sound without a gesture. So the music starts at the first click, tap or key press
-   anywhere on the page, unless the viewer has turned sound off. */
+   The music is off until someone asks for it: the Sound control, or the M key. It starts off on every visit and
+   nothing is remembered, so no page ever begins playing by itself. */
 window.AC = window.AC || {};
 (function (AC) {
   'use strict';
   const TRACKS = (AC.MUSIC && AC.MUSIC.length) ? AC.MUSIC : ['assets/music/global-field-kick-off.mp3'];
   const VOLUME = 0.7, FADE_IN = 3.0, FADE_OUT = 1.4, LOOP_FADE = 2.5;
   const FORCE_DECODE = /[?&]decode=1/.test(location.search);        // test switch: skip the audio element
-  const store = { get(k){ try { return localStorage.getItem(k); } catch (e){ return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch (e){} } };
   const nameOf = url => /^data:/.test(url) ? 'Music' : decodeURIComponent(url.split('/').pop().replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' '));
 
   /* ---------- the stand-in bed: a slow, warm progression with a soft pulse and a few high notes ---------- */
@@ -112,15 +111,13 @@ window.AC = window.AC || {};
     const api = {
       get on(){ return on; }, get mode(){ return mode; }, get label(){ return label; }, get level(){ return level; },
       /* Must be called from a click, tap or key press. */
-      start(){ if (on) return; on = true; target = 1; store.set('ac-sound', '1'); run();
+      start(){ if (on) return; on = true; target = 1; run();
         if (el){ Promise.resolve(el.play()).catch(() => {}); say(); } else if (mode === 'buffer' || mode === 'bed'){ if (ctx && ctx.state !== 'running') ctx.resume(); if (mode === 'bed') startBed(); else say(); }
         else { mode = 'loading'; label = 'Loading'; say(); tryTrack(0, ++attempt); } },
-      stop(){ if (!on) return; on = false; target = 0; store.set('ac-sound', '0'); run(); say(); },
+      stop(){ if (!on) return; on = false; target = 0; run(); say(); },
       toggle(){ if (on) api.stop(); else api.start(); },
       /* A gentle lift for the closing; 1 is normal. */
       swell(v){ swell = v; },
-      /* Sound is wanted unless the viewer has turned it off. */
-      wanted(){ return store.get('ac-sound') !== '0'; },
       /* Fade away while the page is hidden, come back when it returns. */
       hidden(h){ if (!on) return; target = h ? 0 : 1; if (!h){ if (el) Promise.resolve(el.play()).catch(() => {}); if (ctx && ctx.state !== 'running') ctx.resume(); if (mode === 'bed') startBed(); } run(); }
     };

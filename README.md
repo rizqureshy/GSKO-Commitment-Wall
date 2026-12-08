@@ -37,7 +37,7 @@ In Replit Secrets:
 ## On the day
 
 1. Share the site address (a QR code works well). People sign in and make their entry.
-2. On the display machine, sign in once, open `/wall`, press **Full screen**, and click once for music.
+2. On the display machine, sign in once, open `/wall`, press **Full screen**, and press **Sound off** (or the M key) if you want the music. It is off until you ask for it.
 3. Keep `/review` open on a laptop and hide anything that should not be on screen.
 4. Afterwards: **Close entries**, then **Delete everything** on the review page.
 

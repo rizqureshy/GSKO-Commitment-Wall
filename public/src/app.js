@@ -145,15 +145,12 @@ window.AC = window.AC || {};
   ui.motion.addEventListener('click', () => { reduced = !reduced; ui.motion.setAttribute('aria-pressed', String(reduced)); ui.motion.textContent = reduced ? 'Motion off' : 'Motion on'; document.documentElement.classList.toggle('reduced', reduced); });
   if (reduced){ ui.motion.setAttribute('aria-pressed', 'true'); ui.motion.textContent = 'Motion off'; document.documentElement.classList.add('reduced'); }
 
-  // ---- sound: a browser will not start it unprompted, so it begins at the first click, tap or key press ----
+  // ---- sound: off until someone asks for it, with the Sound control or the M key ----
   const soundBtn = $('#b-sound');
   const sound = AC.audio.create({ onState(s){ soundBtn.setAttribute('aria-pressed', String(s.on)); soundBtn.textContent = s.on ? 'Sound on' : 'Sound off';
     if (s.mode === 'bed' && s.on) note('Sound on. The music file could not be loaded, so a built-in ambient bed is playing.'); if (s.mode === 'none') note(s.label); } });
-  let armed = sound.wanted();
-  const firstTouch = e => { if (!armed) return; armed = false; if (e.target.closest && e.target.closest('#b-sound')) return; if (e.type === 'keydown' && e.key.toLowerCase() === 'm') return; if (!sound.on) sound.start(); };
-  document.addEventListener('pointerdown', firstTouch, true); document.addEventListener('keydown', firstTouch, true);
-  soundBtn.addEventListener('click', () => { armed = false; sound.toggle(); });
-  document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.target.closest('input')){ armed = false; sound.toggle(); } });
+  soundBtn.addEventListener('click', () => sound.toggle());
+  document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.target.closest('input')) sound.toggle(); });
   document.addEventListener('visibilitychange', () => sound.hidden(document.hidden));
   document.addEventListener('keydown', e => { if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.target.closest('input') && (seq.state === 'GUIDED_OVERVIEW' || seq.state === 'MANUAL_EXPLORE')){ manualIntent(); scene.scrub(e.key === 'ArrowRight' ? 0.02 : -0.02); } if (e.key === 'Escape'){ if (!ui.search.hidden) closeSearch(); else if (ui.listDlg.open) ui.listDlg.close(); else closeFocus(); } if (e.key === '/' && !e.target.closest('input')){ e.preventDefault(); openSearch(); } if (e.key.toLowerCase() === 'd' && e.shiftKey && !DISPLAY){ ui.dev.hidden = !ui.dev.hidden; } });
 
@@ -239,7 +236,6 @@ window.AC = window.AC || {};
     }
     seq.start();
     if (DAWN && scene.count) runDawn(false); else if (MODE !== 'guided') seq.manual();
-    setTimeout(() => { if (armed && !sound.on && !DISPLAY) note('Click anywhere, or press M, for music.'); }, (DAWN && !reduced ? (MODE === 'guided' ? 7000 : 4000) : 0) + 1200);
     // hide the opening veil once the first frames are in
     setTimeout(() => $('#veil').classList.add('off'), 600);
     if (adapter.note) setTimeout(() => note(adapter.note), 2500);
