@@ -18,10 +18,10 @@ window.AC = window.AC || {};
     }`;
   const FRAG = `
     precision highp float;
-    uniform sampler2D uPhotos; uniform sampler2D uInitials; uniform sampler2D uA0; uniform sampler2D uA1; uniform sampler2D uA2; uniform sampler2D uS0; uniform sampler2D uS1; uniform float uPhotoOK; uniform float uDim; uniform float uFogNear; uniform float uFogFar; uniform vec3 uFog; uniform float uTime;
+    uniform sampler2D uPhotos; uniform sampler2D uInitials; uniform sampler2D uA0; uniform sampler2D uA1; uniform sampler2D uA2; uniform sampler2D uA3; uniform sampler2D uS0; uniform sampler2D uS1; uniform float uPhotoOK; uniform float uDim; uniform float uFogNear; uniform float uFogFar; uniform vec3 uFog; uniform float uTime;
     varying vec2 vUv; varying vec4 vRect; varying float vAtlas; varying vec2 vTone; varying vec4 vState; varying float vZ; varying float vShape;
     uniform float uCut;
-    // vAtlas: 0 sample pool, 1 initials, 2-4 atlases of real prints, 6-7 the full-size photo on the stage; +10 = leave the colour alone
+    // vAtlas: 0 sample pool, 1 initials, 2-5 atlases of real prints, 6-7 the full-size photo on the stage; +10 = leave the colour alone
     vec3 texelOf(vec2 uv, float usePhoto){
       float a = mod(vAtlas + 0.5, 10.0) - 0.5;
       if (a < 0.5) return usePhoto > 0.5 ? texture2D(uPhotos, uv).rgb : texture2D(uInitials, uv).rgb;
@@ -29,6 +29,7 @@ window.AC = window.AC || {};
       if (a < 2.5) return texture2D(uA0, uv).rgb;
       if (a < 3.5) return texture2D(uA1, uv).rgb;
       if (a < 4.5) return texture2D(uA2, uv).rgb;
+      if (a < 5.5) return texture2D(uA3, uv).rgb;
       if (a < 6.5) return texture2D(uS0, uv).rgb;
       return texture2D(uS1, uv).rgb;
     }
@@ -88,7 +89,7 @@ window.AC = window.AC || {};
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(36, 16/9, 0.1, 200);
     const BASE = 1.75;           // world height of a scale-1 portrait
-    const MAXN = 2000;
+    const MAXN = 3000;             // the most people the wall will show
 
     // ---- atlases ----
     const photoTex = new T.Texture(); photoTex.encoding = T.sRGBEncoding; photoTex.minFilter = T.LinearMipmapLinearFilter; photoTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -111,7 +112,10 @@ window.AC = window.AC || {};
 
     // ---- real walls: every person has a tile in an atlas, their photo or their initials. Atlases are made as they are needed. ----
     const blankTex = new T.DataTexture(new Uint8Array([23, 23, 26, 255]), 1, 1, T.RGBAFormat); blankTex.needsUpdate = true;
-    const ASZ = (renderer.capabilities.maxTextureSize || 4096) >= 4096 ? 4096 : 2048, TW = ASZ/32, TH = TW*1.25, TCOLS = 32, TROWS = Math.floor(ASZ/TH), TPER = TCOLS*TROWS;
+    // Each sheet holds 800 small photos; up to four sheets, made only as they are needed. A phone gets smaller sheets:
+    // its prints are small, and four full-size sheets would ask more of its graphics memory than is safe.
+    const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+    const ASZ = (renderer.capabilities.maxTextureSize || 4096) >= 4096 && !PHONE ? 4096 : 2048, TW = ASZ/32, TH = TW*1.25, TCOLS = 32, TROWS = Math.floor(ASZ/TH), TPER = TCOLS*TROWS;
     const atlases = []; let tileCount = 0, atlasHold = false;
     // the stage: the full-size photo of whoever has been brought forward. Two, so one can come down while the next goes up.
     const stageTex = [0, 1].map(() => { const t = new T.Texture(); t.encoding = T.sRGBEncoding; t.minFilter = T.LinearFilter; t.generateMipmaps = false; return t; });
@@ -128,16 +132,16 @@ window.AC = window.AC || {};
     const smooth = (() => { try { const gl = renderer.getContext(); return gl.getParameter(gl.SAMPLES) > 1; } catch (e){ return false; } })();
     const mat = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, alphaToCoverage: smooth, extensions: { derivatives: true }, uniforms: {
       uCut: { value: smooth ? 0.02 : 0.5 },
-      uPhotos: { value: photoTex }, uInitials: { value: initTex }, uA0: { value: blankTex }, uA1: { value: blankTex }, uA2: { value: blankTex }, uS0: { value: stageTex[0] }, uS1: { value: stageTex[1] }, uPhotoOK: { value: 0 }, uDim: { value: 0 }, uFogNear: { value: 30 }, uFogFar: { value: 98 }, uFog: { value: new T.Color('#121214') }, uTime: { value: 0 } } });
+      uPhotos: { value: photoTex }, uInitials: { value: initTex }, uA0: { value: blankTex }, uA1: { value: blankTex }, uA2: { value: blankTex }, uA3: { value: blankTex }, uS0: { value: stageTex[0] }, uS1: { value: stageTex[1] }, uPhotoOK: { value: 0 }, uDim: { value: 0 }, uFogNear: { value: 30 }, uFogFar: { value: 98 }, uFog: { value: new T.Color('#121214') }, uTime: { value: 0 } } });
     function atlasAt(k){
-      while (atlases.length <= k && atlases.length < 3){ const canvas = document.createElement('canvas'); canvas.width = canvas.height = ASZ; const g = canvas.getContext('2d'); g.fillStyle = '#17171a'; g.fillRect(0, 0, ASZ, ASZ);
+      while (atlases.length <= k && atlases.length < 4){ const canvas = document.createElement('canvas'); canvas.width = canvas.height = ASZ; const g = canvas.getContext('2d'); g.fillStyle = '#17171a'; g.fillRect(0, 0, ASZ, ASZ);
         const tex = new T.CanvasTexture(canvas); tex.encoding = T.sRGBEncoding; tex.minFilter = T.LinearMipmapLinearFilter; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         mat.uniforms['uA' + atlases.length].value = tex; atlases.push({ canvas, g, tex, dirty: false, last: 0 }); }
       return atlases[Math.min(k, atlases.length - 1)];
     }
     /* Point a print at its tile. A narrow print shows the middle of the 4:5 photo rather than squeezing it. */
     function applyTile(rec){
-      const k = Math.min(2, Math.floor(rec.tile/TPER)), n = rec.tile % TPER, col = n % TCOLS, row = Math.floor(n/TCOLS), crop = Math.min(1, rec.home.aspect/0.8), px = 0.75;
+      const k = Math.min(3, Math.floor(rec.tile/TPER)), n = rec.tile % TPER, col = n % TCOLS, row = Math.floor(n/TCOLS), crop = Math.min(1, rec.home.aspect/0.8), px = 0.75;
       const x = col*TW + (1 - crop)*TW/2 + px, w = TW*crop - 2*px, y = row*TH + px, h = TH - 2*px;
       aRect.set([x/ASZ, 1 - (y + h)/ASZ, w/ASZ, h/ASZ], rec.i*4); aAtlas[rec.i] = (rec.thumb ? 2 : 12) + k;
       geo.attributes.aRect.needsUpdate = true; geo.attributes.aAtlas.needsUpdate = true;

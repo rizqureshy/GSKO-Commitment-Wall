@@ -41,7 +41,8 @@ In Replit Secrets:
 3. Keep `/review` open on a laptop and hide anything that should not be on screen.
 4. Afterwards: **Close entries**, then **Delete everything** on the review page.
 
-The big screen needs the internet and this site to be up; there is no offline copy.
+The big screen needs the internet and this site to be up; there is no offline copy. The wall shows up to 3,000
+people; entries beyond that are saved but not shown.
 
 Useful wall addresses: `/wall?display=1` hides the development controls for good, `/wall?sample=1` shows fictional
 people instead of real entries, `/wall?dawn=0` skips the opening.
